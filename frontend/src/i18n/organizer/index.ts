@@ -15,6 +15,11 @@ import navigationEn from './navigation.en.json'
 import navigationEs from './navigation.es.json'
 import navigationFr from './navigation.fr.json'
 import navigationIt from './navigation.it.json'
+import processDe from './process.de.json'
+import processEn from './process.en.json'
+import processEs from './process.es.json'
+import processFr from './process.fr.json'
+import processIt from './process.it.json'
 import resultsDe from './results.de.json'
 import resultsEn from './results.en.json'
 import resultsEs from './results.es.json'
@@ -38,6 +43,7 @@ import shellIt from './shell.it.json'
 
 export const organizerEn = {
 	shell: shellEn,
+	process: processEn,
 	navigation: navigationEn,
 	setup: setupEn,
 	live: liveEn,
@@ -47,6 +53,7 @@ export const organizerEn = {
 
 export const organizerIt = {
 	shell: shellIt,
+	process: processIt,
 	navigation: navigationIt,
 	setup: setupIt,
 	live: liveIt,
@@ -56,6 +63,7 @@ export const organizerIt = {
 
 export const organizerDe = {
 	shell: shellDe,
+	process: processDe,
 	navigation: navigationDe,
 	setup: setupDe,
 	live: liveDe,
@@ -65,6 +73,7 @@ export const organizerDe = {
 
 export const organizerFr = {
 	shell: shellFr,
+	process: processFr,
 	navigation: navigationFr,
 	setup: setupFr,
 	live: liveFr,
@@ -74,6 +83,7 @@ export const organizerFr = {
 
 export const organizerEs = {
 	shell: shellEs,
+	process: processEs,
 	navigation: navigationEs,
 	setup: setupEs,
 	live: liveEs,

@@ -6,16 +6,16 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api } from '../api'
 import type { InviteGenerated, RecordingMode } from '../types'
+import ProcessBuilder from './ProcessBuilder.vue'
 import CzButton from './ui/CzButton.vue'
 
 const { t } = useI18n()
 // option values are the server's language codes; the names are endonyms
 const LANGUAGES = ['en', 'it', 'de', 'fr', 'es'] as const
 
-/** Create a session: the question, what it should produce, how long, how many
- * tables. One step. Adding a second session turns it into a multi-session
- * event: a name, the sessions as rounds, one report across them. Infrastructure
- * settings are not here; they belong to the instance. */
+/** Create a session: the existing one/multi-session path is the default; the
+ * multi-step choice opens the linear Citizens–Polis process builder instead.
+ * Infrastructure settings are not here; they belong to the instance. */
 const emit = defineEmits<{ cancel: []; created: [containerId: string, invites: InviteGenerated[]] }>()
 
 interface SessionDraft {
@@ -27,6 +27,7 @@ interface SessionDraft {
 
 const error = ref('')
 const saving = ref(false)
+const creationKind = ref<'citizens' | 'process'>('citizens')
 
 const sessions = ref<SessionDraft[]>([{ title: '', question: '', objective: '', duration: 30 }])
 const tableCount = ref(1)
@@ -118,7 +119,24 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-	<div class="cz-page" style="max-width: 720px">
+	<div class="cz-page" style="max-width: 860px">
+		<div class="cz-card" data-test="wizard-kind">
+			<div class="cz-row">
+				<label class="cz-radiocard" :class="{ 'cz-radiocard--checked': creationKind === 'citizens' }" style="flex: 1">
+					<input v-model="creationKind" type="radio" value="citizens" />
+					{{ t('organizer.process.singleChoice') }}
+				</label>
+				<label class="cz-radiocard" :class="{ 'cz-radiocard--checked': creationKind === 'process' }" style="flex: 1">
+					<input v-model="creationKind" type="radio" value="process" data-test="wizard-process-choice" />
+					{{ t('organizer.process.processChoice') }}
+				</label>
+			</div>
+		</div>
+		<ProcessBuilder
+			v-if="creationKind === 'process'"
+			@cancel="emit('cancel')"
+			@created="(id) => emit('created', id, [])" />
+		<template v-else>
 		<h2>{{ multi ? t('organizer.shell.sessionWizard.titleMulti') : t('organizer.shell.sessionWizard.title') }}</h2>
 		<p class="cz-muted" style="margin: 4px 0 16px">
 			{{ t('organizer.shell.sessionWizard.intro') }}
@@ -308,5 +326,6 @@ async function submit(): Promise<void> {
 				<template v-else>{{ saving ? t('organizer.shell.sessionWizard.starting') : t('organizer.shell.sessionWizard.start') }}</template>
 			</CzButton>
 		</div>
+		</template>
 	</div>
 </template>

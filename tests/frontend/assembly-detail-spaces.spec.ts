@@ -13,11 +13,13 @@ import AssemblyDetail from '../../frontend/src/components/AssemblyDetail.vue'
 import { mountWithI18n } from './support/mount'
 
 const getAssembly = vi.fn()
+const getProcess = vi.fn()
 
 vi.mock('../../frontend/src/api', () => ({
 	BASE: '',
 	api: {
 		getAssembly: (...args: unknown[]) => getAssembly(...args),
+		getProcess: (...args: unknown[]) => getProcess(...args),
 		deleteAssembly: vi.fn(),
 		// the tabs' own calls, enough for them to mount quietly
 		listParticipants: vi.fn().mockResolvedValue([]),
@@ -63,13 +65,17 @@ const ASSEMBLY = {
 
 beforeEach(() => {
 	getAssembly.mockReset()
+	getProcess.mockReset().mockResolvedValue({
+		assembly_id: 'a1', revision: 1, current_step_id: null,
+		next_action: null, complete: false, steps: [],
+	})
 })
 
 async function mountDetail(assembly: Record<string, unknown>, props: Record<string, unknown> = {}) {
 	getAssembly.mockResolvedValue(assembly)
 	const wrapper = mountWithI18n(AssemblyDetail, {
 		props: { assemblyId: 'a1', ...props },
-		global: { stubs: { OverviewTab: true, RoundsTab: true, ParticipantsTab: true, TablesTab: true, QrTab: true, MonitorTab: true, AnalysisTab: true, ReportTab: true, FilesTab: true } },
+		global: { stubs: { OverviewTab: true, RoundsTab: true, ParticipantsTab: true, TablesTab: true, QrTab: true, MonitorTab: true, AnalysisTab: true, ReportTab: true, FilesTab: true, ProcessTimeline: true } },
 	})
 	await flushPromises()
 	return wrapper
@@ -86,6 +92,14 @@ describe('the assembly detail spaces', () => {
 		expect(wrapper.find('[data-test="subtabs"] .cz-tab--active').text()).toBe('Overview')
 		expect(wrapper.find('[data-test="timeline"]').exists()).toBe(true)
 		expect(wrapper.findComponent({ name: 'OverviewTab' }).exists()).toBe(true)
+	})
+
+	it('puts the process timeline first while retaining the advanced spaces', async () => {
+		const wrapper = await mountDetail({ ...ASSEMBLY, kind: 'process', status: 'ACTIVE', rounds: [] })
+		expect(activeSpace(wrapper)).toBe('Plan')
+		expect(wrapper.findComponent({ name: 'ProcessTimeline' }).exists()).toBe(true)
+		expect(wrapper.find('[data-test="timeline"]').exists()).toBe(false)
+		expect(wrapper.findAll('[data-test="spaces"] .cz-tab').map((tab) => tab.text())).toEqual(['Plan', 'Run', 'Results'])
 	})
 
 	it('opens on Run while a session is live, and Run has no sub-tabs', async () => {

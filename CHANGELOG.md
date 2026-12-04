@@ -55,6 +55,13 @@ absolute lifetime for recorder sessions.
 
 ### For the organizer
 
+- **Multi-step Citizens–Polis processes.** The Create a session journey includes a linear builder for
+  Polis polls and Citizens discussions, with accessible ordering, templates, draft persistence and
+  explicit step activation/completion. Migration `0048` adds owner-scoped process steps with optimistic
+  revisions and immutable execution history. Briefings pin their Polis snapshot provenance, later polls
+  send only new reviewed statements, and table assignment still requires the existing consent, preview
+  and confirmation controls. Reports show the sequence and provenance without raw votes, reusable codes
+  or participant cluster identities. The builder and timeline are translated into all five languages.
 - One way in. Home has two actions, **Record now** and **Create a session**,
   with *Import a session* as a small link underneath. The session wizard has
   "Add another session": with two or more sessions the form asks for a name

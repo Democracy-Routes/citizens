@@ -28,6 +28,8 @@ GROUPS = {
                    "handover and promotion. Organizer routes."),
     "sessions": ("sessions.md", "Sessions",
                  "Create and list Sessions (including Record now). Organizer routes."),
+    "processes": ("processes.md", "Processes",
+                  "Linear Citizens and Polis process drafts, future-step ordering, explicit activation and completion. Organizer routes."),
     "uploads": ("uploads.md", "Uploads",
                 "Resumable uploads in parts, used by session import and by attaching audio "
                 "or a transcript. Organizer routes."),

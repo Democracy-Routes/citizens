@@ -321,6 +321,17 @@ const hasContent = () =>
 			</div>
 		</div>
 
+		<div v-if="report?.process" class="cz-card" style="margin-bottom: 16px" data-test="process-report-card">
+			<h3>{{ t('organizer.process.reportProcessTitle') }}</h3>
+			<ol>
+				<li v-for="step in report.process.steps" :key="step.position">
+					{{ step.position }}. {{ step.title }} ·
+					{{ t(`organizer.process.status.${step.status}`) }}
+					<span v-if="step.result_snapshot_id" class="cz-muted"> · {{ step.result_snapshot_id }}</span>
+				</li>
+			</ol>
+		</div>
+
 		<!-- how the discussion developed across sessions: made by itself at
 		     closing; here for an organizer who wants it earlier or again -->
 		<div v-if="report && report.rounds.length >= 2" class="cz-card" style="margin-bottom: 16px" data-test="synthesis-card">

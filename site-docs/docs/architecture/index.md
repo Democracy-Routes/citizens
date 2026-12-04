@@ -56,8 +56,8 @@ These were checked against the AppAPI 32 source and live behavior.
 | `citizens/logging_setup.py` | structlog: contextvar correlation ids, secret redaction, console and rotating `logs/citizens.jsonl` |
 | `citizens/storage/paths.py` | persistent-storage layout (`recordings/`, `assembled/`, `transcripts/`, `live_captions/`, `exports/`, `temp/`, `logs/`, `citizens.db`); everything per-assembly lives under `<subdir>/<assembly_id>/`, so deleting an assembly reaches all of it |
 | `citizens/db/` | SQLAlchemy 2 with a sync engine (endpoints doing database work are `def`, so FastAPI runs them in its threadpool), SQLite pragmas, Alembic migrations run at startup |
-| `citizens/api/` | route modules: assemblies, sessions, findings, files, reports, seeds, imports, admin, recorders and facilitator public routes, auth and users |
-| `citizens/services/` | domain logic: recording, transcription, analysis, report, consent, seeds, Polis, retention, zero retention, Vosk |
+| `citizens/api/` | route modules: assemblies, sessions, linear processes, findings, files, reports, seeds, imports, admin, recorders and facilitator public routes, auth and users |
+| `citizens/services/` | domain logic: recording, transcription, analysis, report, consent, seeds, Polis, process planning/execution, retention, zero retention, Vosk |
 | `citizens/providers/` | transcription adapters (Deepgram, Mistral, Whisper, Vosk) and the OpenAI-compatible analysis adapter |
 | `citizens/jobs/` | the durable job runner, handlers and periodic sweeps ([Jobs](jobs.md)) |
 
@@ -79,7 +79,10 @@ The product says Assembly, Session, Table and Recorder; the schema and routes st
 a `Round`. The mapping is stated once in `citizens/domain/vocabulary.py` and summarized in
 [Concepts](../organizers/concepts.md). A standalone Session lives in a container
 `Assembly(kind="session")` created by `services/sessions.py`, because every storage path, ownership
-check, retention sweep, export and report is keyed by `assembly_id`.
+check, retention sweep, export and report is keyed by `assembly_id`. A linear process similarly uses
+`Assembly(kind="process")`: `ProcessStep` supplies sequence and state, while existing `Round` and
+`PolisCycle` rows remain the actual Citizens and Polis artifacts. Draft changes have no external side
+effects; activation and completion are separate owner-scoped actions protected by a process revision.
 
 ## Where to read next
 

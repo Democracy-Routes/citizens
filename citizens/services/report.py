@@ -563,7 +563,9 @@ def build_report(
         )
 
     from citizens.services import polis as polis_svc
+    from citizens.services import processes as processes_svc
 
+    process_summary = processes_svc.report_summary(session, assembly)
     polis_results = polis_svc.report_results(
         session, assembly, snapshot_id=polis_snapshot_id
     ) if include_polis_results else None
@@ -590,6 +592,7 @@ def build_report(
         ),
         # how the discussion developed across sessions (0.7), when produced
         "synthesis": _synthesis_payload(assembly),
+        "process": process_summary,
         # the organizer's selected aggregate Polis version, never a live fetch
         "polis_results": polis_results,
         # built by accumulation rather than a ternary: there are three notes
@@ -630,6 +633,27 @@ def mentioned_at_tables(language: str | None, count: int) -> str:
     way English does carry a separate wording for one table."""
     key = "mentioned_at_one_table" if count == 1 else "mentioned_at_tables"
     return text(language, key, count=count)
+
+
+def _markdown_process(process: dict | None, language: str | None) -> list[str]:
+    if not process:
+        return []
+    lines = [
+        f"## {text(language, 'process_heading')}",
+        "",
+        text(language, "process_complete" if process["complete"] else "process_in_progress"),
+        "",
+    ]
+    for step in process["steps"]:
+        lines.append(
+            f"{step['position']}. **{step['title']}** — {step['type']} · {step['status']}"
+        )
+        if step.get("result_snapshot_id"):
+            lines.append(
+                f"   {text(language, 'process_snapshot', id=step['result_snapshot_id'])}"
+            )
+    lines.append("")
+    return lines
 
 
 def _markdown_polis(state: dict | None, language: str | None) -> list[str]:
@@ -797,6 +821,7 @@ def render_markdown(report: dict) -> str:
             )
         ):
             lines += [no_findings, ""]
+    lines += _markdown_process(report.get("process"), language)
     lines += _markdown_polis(report.get("polis_results"), language)
     lines += ["---", "", f"_{report['methodology_note']}_", "", f"_{POWERED_BY}_", ""]
     return "\n".join(lines)

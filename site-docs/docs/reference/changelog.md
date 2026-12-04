@@ -6,6 +6,15 @@ All notable changes to Citizens, from 0.7 onward. Older releases are in `CHANGEL
 
 ### For the organizer
 
+- **Multi-step Citizens–Polis processes.** Create a session now offers a linear process builder beside
+  the existing session/assembly wizard. Templates and individual Polis/Citizens blocks can be arranged
+  with drag-and-drop, move buttons or Alt+arrow keys. Drafts have no external side effects; explicit
+  activation creates the linked round or cycle, and separate completion preserves immutable history.
+  Future steps use optimistic revision checks. Polis → Citizens briefings pin their aggregate snapshot
+  provenance, Citizens → Polis sends only new reviewed statements, and cluster-based tables still use
+  the existing consent, preview and apply controls. Process reports include the ordered steps and
+  provenance without raw votes or participant cluster identities. Migration `0048`; owner-scoped
+  `/api/v1/processes` routes; organizer UI in all five languages.
 - Polis seeds are written in three passes (ground in the transcript excerpts,
   draft, critique with four scores) and each statement keeps its trail
   (migration 0042). A "Why" button on the row opens it: the finding, the

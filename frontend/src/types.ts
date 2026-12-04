@@ -21,12 +21,28 @@ export interface Round extends RoundIn {
 
 export type RecordingMode = 'orchestrated' | 'independent' | 'plenary'
 
+export interface AssemblyCreate {
+	name: string
+	description: string
+	language: string
+	recording_mode: RecordingMode
+	expected_participants: number
+	default_table_count: number
+	analysis_instructions: string
+	rounds: RoundIn[]
+	participant_consent?: ConsentMode
+	audio_retention_days?: number | null
+	zero_retention?: boolean
+	auto_purge_device_audio?: boolean
+	redact_names?: string
+	ai_facilitator?: 'off' | 'light' | 'normal' | 'active' | null
+}
+
 export interface Assembly {
 	id: string
 	/** "assembly" for an organized event; "session" for the container behind a
-	 * standalone Session, which the UI lists as a Session and never as an
-	 * assembly. Absent only from a server older than 0.7. */
-	kind?: 'assembly' | 'session'
+	 * standalone Session; "process" for a linear Citizens–Polis sequence. */
+	kind?: 'assembly' | 'session' | 'process'
 	/** the consent rule at the tables (0.7); absent from an older server */
 	participant_consent?: ConsentMode
 	/** Record now: the language follows the first transcript until chosen by hand */
@@ -226,6 +242,72 @@ export interface AssemblyDetail extends Assembly {
 	ai_facilitator_configured?: boolean
 	rounds: Round[]
 	participant_count: number
+}
+
+export type ProcessStepType = 'CITIZENS_SESSION' | 'POLIS_POLL'
+export type ProcessTableMode = 'normal' | 'mixed' | 'homogeneous'
+
+export interface CitizensProcessConfiguration {
+	question: string
+	objective: string
+	duration_minutes: number
+	use_previous_results: boolean
+	table_mode: ProcessTableMode
+	table_size: number | null
+	table_count: number | null
+	seed: string
+}
+
+export interface PolisProcessConfiguration {
+	action: 'new' | 'attach'
+	conversation_id: string
+}
+
+export interface ProcessStepInput {
+	type: ProcessStepType
+	title: string
+	configuration: CitizensProcessConfiguration | PolisProcessConfiguration
+}
+
+export interface ProcessCreate {
+	assembly: AssemblyCreate
+	steps: ProcessStepInput[]
+	participants?: Array<{ label: string; name?: string; email?: string; notes?: string }>
+}
+
+export interface ProcessStep extends ProcessStepInput {
+	id: string
+	position: number
+	status: 'PLANNED' | 'READY' | 'ACTIVE' | 'WAITING_REVIEW' | 'COMPLETE' | 'FAILED'
+	round_id: string | null
+	cycle_id: string | null
+	activated_at: string | null
+	completed_at: string | null
+	created_at: string
+	updated_at: string
+	round: Round | null
+	cycle: PolisCycle | null
+	provenance: {
+		source_step_id: string
+		source_cycle_id?: string | null
+		source_conversation_id?: string | null
+		source_snapshot_id?: string | null
+		source_round_id?: string | null
+	} | null
+}
+
+export interface ProcessDetail {
+	assembly_id: string
+	revision: number
+	current_step_id: string | null
+	next_action: { type: 'activate_step' | 'complete_step' | 'retry_step'; step_id: string } | null
+	complete: boolean
+	steps: ProcessStep[]
+}
+
+export interface ProcessCreated {
+	assembly: AssemblyDetail
+	process: ProcessDetail
 }
 
 /** A person's newest consent act, as recorded at the table (0.7). */
@@ -860,6 +942,21 @@ export interface ReportData {
 	/** present once the analysis model has written it; null before */
 	synthesis?: ReportSynthesis | null
 	polis_results?: PolisReportResults | null
+	process?: {
+		complete: boolean
+		steps: Array<{
+			position: number
+			title: string
+			type: ProcessStepType
+			status: string
+			round_id: string | null
+			cycle_id: string | null
+			conversation_id: string | null
+			result_snapshot_id: string | null
+			activated_at: string | null
+			completed_at: string | null
+		}>
+	} | null
 	assembly: {
 		name: string
 		description: string

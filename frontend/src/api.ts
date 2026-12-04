@@ -8,6 +8,7 @@ import type {
 	Me,
 	Intervention,
 	Assembly,
+	AssemblyCreate,
 	AssemblyCreated,
 	AssemblyDetail,
 	AssemblyProgress,
@@ -22,6 +23,9 @@ import type {
 	PolisParticipantLinkInfo,
 	PolisParticipantLinkRow,
 	PolisTablePlan,
+	ProcessCreate,
+	ProcessCreated,
+	ProcessDetail,
 	ProvidersSummary,
 	VoskModelsResponse,
 	RecordNowOut,
@@ -168,21 +172,21 @@ export const api = {
 	deleteUser: (id: string) => request<void>('DELETE', `/api/v1/admin/users/${id}`),
 
 	listAssemblies: () => request<Assembly[]>('GET', '/api/v1/assemblies'),
-	createAssembly: (data: {
-		name: string
-		description: string
-		language: string
-		recording_mode: 'orchestrated' | 'independent' | 'plenary'
-		expected_participants: number
-		default_table_count: number
-		analysis_instructions: string
-		rounds: RoundIn[]
-		/** the organizer's wizard sends 'required'; the server defaults to 'optional' */
-		participant_consent?: 'required' | 'optional'
-		/** null: the instance default; 0: keep indefinitely */
-		audio_retention_days?: number | null
-		zero_retention?: boolean
-	}) => request<AssemblyCreated>('POST', '/api/v1/assemblies', data),
+	createAssembly: (data: AssemblyCreate) => request<AssemblyCreated>('POST', '/api/v1/assemblies', data),
+	createProcess: (data: ProcessCreate) => request<ProcessCreated>('POST', '/api/v1/processes', data),
+	getProcess: (id: string) => request<ProcessDetail>('GET', `/api/v1/processes/${id}`),
+	reorderProcessSteps: (id: string, expectedRevision: number, ids: string[]) =>
+		request<ProcessDetail>('PUT', `/api/v1/processes/${id}/steps/order`, {
+			expected_revision: expectedRevision, ids,
+		}),
+	activateProcessStep: (id: string, stepId: string, expectedRevision: number) =>
+		request<ProcessDetail>('POST', `/api/v1/processes/${id}/steps/${stepId}/activate`, {
+			expected_revision: expectedRevision,
+		}),
+	completeProcessStep: (id: string, stepId: string, expectedRevision: number) =>
+		request<ProcessDetail>('POST', `/api/v1/processes/${id}/steps/${stepId}/complete`, {
+			expected_revision: expectedRevision,
+		}),
 	getAssembly: (id: string) => request<AssemblyDetail>('GET', `/api/v1/assemblies/${id}`),
 
 	// A Session on its own: no assembly to name or configure first. The rows

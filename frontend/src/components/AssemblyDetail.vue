@@ -6,9 +6,10 @@
  * event), Run (the Live tab while it happens), Results (what came out).
  * The nine tabs keep their ids — the Overview's "go to QR codes" link and
  * every spec still name a tab — and are grouped under the three spaces,
- * with a timeline of the sessions above. The space opens where the event
- * is: Plan before it starts, Run while a session is live, Results once it
- * is closed.
+ * with a timeline of the sessions above. A process keeps the same advanced
+ * spaces but puts its ordered Citizens–Polis steps and next action there.
+ * The space opens where the event is: Plan before it starts, Run while a
+ * session is live, Results once it is closed.
  */
 import {
 	mdiAccountGroup,
@@ -29,9 +30,10 @@ import {
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api } from '../api'
-import type { AssemblyDetail, InviteGenerated } from '../types'
+import type { AssemblyDetail, InviteGenerated, ProcessDetail } from '../types'
 import AnalysisTab from './AnalysisTab.vue'
 import AssemblyTimeline from './AssemblyTimeline.vue'
+import ProcessTimeline from './ProcessTimeline.vue'
 import FilesTab from './FilesTab.vue'
 import OverviewTab from './OverviewTab.vue'
 import ParticipantsTab from './ParticipantsTab.vue'
@@ -70,6 +72,7 @@ function spaceOf(tab: Tab): Space {
 }
 
 const assembly = ref<AssemblyDetail | null>(null)
+const process = ref<ProcessDetail | null>(null)
 const error = ref('')
 // a freshly created assembly lands on its printable QR sheet
 const tab = ref<Tab>(props.freshInvites?.length ? 'qr' : 'overview')
@@ -88,6 +91,7 @@ const space = computed<Space>({
 /** Where the event is: Plan before it starts, Run while a session is
  * live, Results once it is closed or its analysis is under way. */
 function tabForState(detail: AssemblyDetail): Tab {
+	if (detail.kind === 'process') return 'overview'
 	if (detail.closed_at || detail.status === 'COMPLETE' || detail.status === 'REVIEW') return 'report'
 	if (detail.status === 'PROCESSING') return 'analysis'
 	if (detail.status === 'ACTIVE' || detail.rounds.some((round) => round.status === 'ACTIVE')) return 'monitor'
@@ -127,6 +131,9 @@ let placed = false
 async function reload(): Promise<void> {
 	try {
 		assembly.value = await api.getAssembly(props.assemblyId)
+		process.value = assembly.value.kind === 'process'
+			? await api.getProcess(props.assemblyId)
+			: null
 		// the first load opens the space the event is in; later reloads
 		// (an edit, a poll) must not move the organizer around
 		if (!placed) {
@@ -140,6 +147,15 @@ async function reload(): Promise<void> {
 }
 
 onMounted(reload)
+
+async function onProcessUpdated(updated: ProcessDetail): Promise<void> {
+	process.value = updated
+	assembly.value = await api.getAssembly(props.assemblyId)
+	emit('changed')
+}
+function openProcessTab(next: 'monitor' | 'seeds' | 'report'): void {
+	tab.value = next
+}
 
 /** Click-to-edit the name (S9): the header shows nothing else worth a whole
  * edit form for one field. */
@@ -195,7 +211,8 @@ async function deleteAssembly(): Promise<void> {
 			<div class="cz-pagehead">
 				<div style="min-width: 0">
 					<!-- a standalone Session is never presented as an assembly -->
-					<p v-if="assembly.kind === 'session'" class="cz-muted cz-eyebrow">{{ t('organizer.shell.detail.sessionEyebrow') }}</p>
+					<p v-if="assembly.kind === 'process'" class="cz-muted cz-eyebrow">{{ t('organizer.process.processEyebrow') }}</p>
+					<p v-else-if="assembly.kind === 'session'" class="cz-muted cz-eyebrow">{{ t('organizer.shell.detail.sessionEyebrow') }}</p>
 					<div class="cz-row" style="flex-wrap: nowrap; align-items: center; gap: 4px">
 						<h2 v-if="!renaming" style="overflow-wrap: anywhere; margin: 0">{{ assembly.name }}</h2>
 						<input
@@ -218,7 +235,12 @@ async function deleteAssembly(): Promise<void> {
 							:label="t('organizer.shell.detail.rename')"
 							@click="startRename" />
 					</div>
-					<p v-if="assembly.kind === 'session'" class="cz-muted" style="margin: 4px 0 0">
+					<p v-if="assembly.kind === 'process'" class="cz-muted" style="margin: 4px 0 0">
+						{{ t('organizer.shell.detail.participantCount', { count: assembly.participant_count, expected: assembly.expected_participants }) }} ·
+						{{ t('organizer.process.stepCount', { count: process?.steps.length ?? 0 }, process?.steps.length ?? 0) }} ·
+						{{ assembly.language.toUpperCase() }}
+					</p>
+					<p v-else-if="assembly.kind === 'session'" class="cz-muted" style="margin: 4px 0 0">
 						<template v-if="assembly.recording_mode === 'plenary'">{{ t('organizer.shell.detail.wholeRoom') }}</template>
 						<template v-else>{{ t('organizer.shell.detail.tableCount', { count: assembly.default_table_count }, assembly.default_table_count) }}</template> ·
 						{{ assembly.language.toUpperCase() }}
@@ -251,7 +273,14 @@ async function deleteAssembly(): Promise<void> {
 			</p>
 
 			<!-- the event at a glance; a session opens the Run space on it -->
-			<AssemblyTimeline :assembly="assembly" @open="tab = 'monitor'" />
+			<ProcessTimeline
+				v-if="assembly.kind === 'process' && process"
+				:assembly-id="assembly.id"
+				:process="process"
+				@updated="onProcessUpdated"
+				@refresh="reload"
+				@open="openProcessTab" />
+			<AssemblyTimeline v-else :assembly="assembly" @open="tab = 'monitor'" />
 
 			<!-- Plan / Run / Results, then the space's own tabs -->
 			<CzTabs v-model="space" :tabs="spaces" id-prefix="assembly-space" class="cz-spaces" data-test="spaces" />

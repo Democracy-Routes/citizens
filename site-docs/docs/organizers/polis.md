@@ -132,6 +132,34 @@ The deterministic preview does not change the session. **Apply this preview** as
 is still not started, has no recordings or assignments, and the mapping has not changed. Otherwise the server refuses rather than
 overwriting. Participants see only their own table number.
 
+## Plan a multi-step Citizens–Polis process
+
+On Home, choose **Create a session**, then **Multi-step process**. The existing **Single session or
+assembly** path remains the default. A process can start from a template or from individual blocks:
+Citizens only, Polis only, Polis → Citizens, Citizens → Polis, Polis → Citizens → Polis, or a sequence
+with homogeneous tables followed by mixed tables.
+
+Arrange the vertical timeline with the move buttons, Alt and an arrow key, or drag-and-drop. Each block
+says what it receives from the previous one. Saving creates only a draft in Citizens: no public Polis
+conversation, recording, round, background job or table QR code is created while you arrange the plan.
+
+The process page shows one current step and one next action. **Activate** creates that step's linked
+round or Polis cycle after confirmation. A Citizens step can use a ready aggregate Polis snapshot for
+its briefing; that snapshot id is pinned as its provenance. A new Polis conversation after Citizens requires the
+new statements to be reviewed, with at least one approved, and sends only statements not already sent
+to another conversation. Activation does not start recording. **Complete** is a separate confirmation
+after the discussion has ended or the Polis conversation is available; it makes the next step ready.
+
+Only future planned steps can be edited, removed or reordered. Active and completed steps remain in
+their original order as history. Removing a future block never deletes a Polis conversation, votes, a
+Citizens round, recordings or a report. If another tab changes the plan, Citizens rejects the stale
+revision and reloads the latest one instead of overwriting it.
+
+Mixed or homogeneous table mode is a preference, not an automatic seating action. Use the existing
+**Polis seeds** participant/table tools to refresh consented cluster mappings, inspect capacity and
+ungrouped-participant warnings, preview, and explicitly apply a plan to a not-started Citizens round.
+Ungrouped people still get a place, and participants see only their own table number.
+
 ## Repeat the conversation or start from Polis
 
 The seeds card can hold more than one Polis conversation for the same assembly. Choose the **active conversation** to see its

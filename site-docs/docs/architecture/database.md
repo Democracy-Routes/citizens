@@ -19,14 +19,17 @@ Models are in `citizens/db/models/`: accounts (standalone), assembly (assemblies
 participants, invites, sessions), recording (recordings, audio chunks, receipts), transcript, findings
 (findings and evidence), consent (notices and participant consents), facilitator (sessions,
 interventions, feedback), messages, help requests, validation, seeds (`statement_seeds`), jobs
-(`app_jobs`) and audit events.
+(`app_jobs`) and audit events. Linear Citizens–Polis processes use `Assembly(kind="process")` as their
+ownership, retention and reporting container; `process_steps` orders future and historical steps and
+links each Citizens step to a round and each Polis step to a cycle. The source Polis result snapshot is
+pinned on a Citizens step when its briefing is activated, so a later refresh cannot rewrite provenance.
 
 ## Migrations
 
-Alembic migrations are in `citizens/db/migrations/versions/`, numbered `0001` to `0042`. For example,
+Alembic migrations are in `citizens/db/migrations/versions/`, numbered `0001` to `0048`. For example,
 `0020` adds verification fields and the part-receipt table, `0037` and `0038` add recording close and
-zero-retention columns, `0040` the seeds table, `0041` the Polis bridge columns and `0042` seed
-provenance.
+zero-retention columns, `0040` the seeds table, `0041` the Polis bridge columns, `0046` repeated Polis
+cycles, `0047` consented participant/table mappings and `0048` linear process steps.
 
 They run automatically and forward only, at every startup (`citizens/db/migrate.py`, called from
 `main.py`). The container upgrades its database to `head` before it answers requests.

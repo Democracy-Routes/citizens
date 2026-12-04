@@ -84,6 +84,16 @@ describe('the Recordings list', () => {
 		expect(names(wrapper)).toEqual(['Latest open', 'Middle open', 'Earliest open'])
 	})
 
+	it('labels a linear process as Process, not as a multi-session assembly', async () => {
+		listAssemblies.mockResolvedValue([
+			assembly('p-1', 'Citizens and Polis', { kind: 'process' }),
+		])
+		const wrapper = mountWithI18n(App)
+		await flushPromises()
+		expect(wrapper.find('.cz-kind-badge').text()).toBe('Process')
+		expect(names(wrapper)).toEqual(['Citizens and Polis'])
+	})
+
 	it('All hides closed rows, Closed shows exactly them, and neither empties the list', async () => {
 		listAssemblies.mockResolvedValue([
 			session('s-1', 'Closed session one', {

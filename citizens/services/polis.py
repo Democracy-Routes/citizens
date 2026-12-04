@@ -374,10 +374,13 @@ def push(
     cycle: PolisCycle | None = None,
     *,
     allow_empty: bool = False,
+    unsent_only: bool = False,
 ) -> dict:
     """Send the approved statements; record the conversation and each
-    statement's Polis id. The caller commits before this runs (the config
-    read and the network call must not hold the writer slot)."""
+    statement's Polis id. With `unsent_only`, statements already sent to any
+    conversation are excluded (used by a later process cycle). The caller
+    commits before this runs (the config read and network call must not hold
+    the writer slot)."""
     base, key = provider_config.polis_config(store)
     if not base or not key:
         raise PolisError("Polis is not configured — add the instance URL and API key in Settings",
@@ -385,6 +388,8 @@ def push(
     base = _base_url(base)
     rows = seeds_svc.list_seeds(session, assembly.id)
     chosen = [] if allow_empty else seeds_svc.exportable(rows)
+    if unsent_only:
+        chosen = [seed for seed in chosen if seed.polis_conversation_id is None]
     if not chosen and not (allow_empty and cycle is not None):
         raise PolisError("No approved statements to send", permanent=True)
     # commit before the network call: the rows above were only read

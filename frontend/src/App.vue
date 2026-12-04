@@ -107,9 +107,13 @@ function statusLabel(status: string): string {
 const selectedId = computed(() => (view.value.name === 'detail' ? view.value.id : ''))
 
 // A standalone Session is stored behind a container row of kind "session";
-// rows show it as a Session, under its question, never as an assembly.
+// a linear Citizens–Polis plan has kind "process". Rows show the matching
+// Session, Process or Multi-session badge.
 function isSession(item: Assembly): boolean {
 	return item.kind === 'session'
+}
+function isProcess(item: Assembly): boolean {
+	return item.kind === 'process'
 }
 
 /** True once an assembly or Session is done: closed, or a server that never
@@ -294,7 +298,7 @@ async function recordNow(): Promise<void> {
 				<span class="cz-navitem__body">
 					<span class="cz-navitem__title">
 						<span class="cz-kind-badge">
-							{{ isSession(item) ? t('organizer.shell.app.badge.session') : t('organizer.shell.app.badge.assembly') }}
+							{{ isSession(item) ? t('organizer.shell.app.badge.session') : isProcess(item) ? t('organizer.process.processEyebrow') : t('organizer.shell.app.badge.assembly') }}
 						</span>
 						<span class="cz-navitem__name">{{ item.name }}</span>
 					</span>

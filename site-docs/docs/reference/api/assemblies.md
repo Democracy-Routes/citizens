@@ -2,7 +2,7 @@
 
 Assemblies, their settings, participants, tables, consent, files, report, seeds and everything else scoped to one assembly. Organizer routes.
 
-56 operations. Generated; do not edit.
+69 operations. Generated; do not edit.
 
 ### `GET` `/api/v1/assemblies`
 
@@ -562,6 +562,256 @@ sessions still to come; seated again by name where they sit now.
 | 200 | Successful Response | `application/json`: any |
 | 422 | Validation Error | `application/json`: HTTPValidationError |
 
+### `GET` `/api/v1/assemblies/{assembly_id}/polis/cycles`
+
+**List Cycles**
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+|---|---|---|---|---|
+| `assembly_id` | path | string | yes |  |
+
+**Responses**
+
+| Code | Meaning | Body |
+|---|---|---|
+| 200 | Successful Response | `application/json`: any |
+| 422 | Validation Error | `application/json`: HTTPValidationError |
+
+### `POST` `/api/v1/assemblies/{assembly_id}/polis/cycles/attach`
+
+**Attach Cycle**
+
+Attach by public id; the first pull proves the key owner may read it.
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+|---|---|---|---|---|
+| `assembly_id` | path | string | yes |  |
+
+**Request body** (`application/json`, required)
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `conversation_id` | string | yes | Conversation Id |
+
+**Responses**
+
+| Code | Meaning | Body |
+|---|---|---|
+| 202 | Successful Response | `application/json`: any |
+| 422 | Validation Error | `application/json`: HTTPValidationError |
+
+### `POST` `/api/v1/assemblies/{assembly_id}/polis/cycles/select`
+
+**Select Cycle**
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+|---|---|---|---|---|
+| `assembly_id` | path | string | yes |  |
+
+**Request body** (`application/json`, required)
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `cycle_id` | string | yes | Cycle Id |
+
+**Responses**
+
+| Code | Meaning | Body |
+|---|---|---|
+| 200 | Successful Response | `application/json`: any |
+| 422 | Validation Error | `application/json`: HTTPValidationError |
+
+### `POST` `/api/v1/assemblies/{assembly_id}/polis/cycles/start`
+
+**Start Cycle**
+
+Start an empty, stable cycle before an assembly; PUSH_POLIS does HTTP.
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+|---|---|---|---|---|
+| `assembly_id` | path | string | yes |  |
+
+**Responses**
+
+| Code | Meaning | Body |
+|---|---|---|
+| 202 | Successful Response | `application/json`: any |
+| 422 | Validation Error | `application/json`: HTTPValidationError |
+
+### `GET` `/api/v1/assemblies/{assembly_id}/polis/cycles/{cycle_id}/briefing`
+
+**Preview Briefing**
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+|---|---|---|---|---|
+| `assembly_id` | path | string | yes |  |
+| `cycle_id` | path | string | yes |  |
+
+**Responses**
+
+| Code | Meaning | Body |
+|---|---|---|
+| 200 | Successful Response | `application/json`: any |
+| 422 | Validation Error | `application/json`: HTTPValidationError |
+
+### `POST` `/api/v1/assemblies/{assembly_id}/polis/cycles/{cycle_id}/briefing`
+
+**Create Briefing**
+
+Turn the preview into a new draft round; a repeat is a 409, not an overwrite.
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+|---|---|---|---|---|
+| `assembly_id` | path | string | yes |  |
+| `cycle_id` | path | string | yes |  |
+
+**Responses**
+
+| Code | Meaning | Body |
+|---|---|---|
+| 201 | Successful Response | `application/json`: any |
+| 422 | Validation Error | `application/json`: HTTPValidationError |
+
+### `GET` `/api/v1/assemblies/{assembly_id}/polis/cycles/{cycle_id}/participants`
+
+**List Participant Links**
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+|---|---|---|---|---|
+| `assembly_id` | path | string | yes |  |
+| `cycle_id` | path | string | yes |  |
+
+**Responses**
+
+| Code | Meaning | Body |
+|---|---|---|
+| 200 | Successful Response | `application/json`: any |
+| 422 | Validation Error | `application/json`: HTTPValidationError |
+
+### `POST` `/api/v1/assemblies/{assembly_id}/polis/cycles/{cycle_id}/participants/refresh`
+
+**Refresh Participant Links**
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+|---|---|---|---|---|
+| `assembly_id` | path | string | yes |  |
+| `cycle_id` | path | string | yes |  |
+
+**Responses**
+
+| Code | Meaning | Body |
+|---|---|---|
+| 202 | Successful Response | `application/json`: any |
+| 422 | Validation Error | `application/json`: HTTPValidationError |
+
+### `DELETE` `/api/v1/assemblies/{assembly_id}/polis/cycles/{cycle_id}/participants/{participant_id}/link`
+
+**Revoke Participant Link**
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+|---|---|---|---|---|
+| `assembly_id` | path | string | yes |  |
+| `cycle_id` | path | string | yes |  |
+| `participant_id` | path | string | yes |  |
+
+**Responses**
+
+| Code | Meaning | Body |
+|---|---|---|
+| 204 | Successful Response | - |
+| 422 | Validation Error | `application/json`: HTTPValidationError |
+
+### `POST` `/api/v1/assemblies/{assembly_id}/polis/cycles/{cycle_id}/participants/{participant_id}/link`
+
+**Issue Participant Link**
+
+The organizer attests to explicit consent; no global xid whitelist changes.
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+|---|---|---|---|---|
+| `assembly_id` | path | string | yes |  |
+| `cycle_id` | path | string | yes |  |
+| `participant_id` | path | string | yes |  |
+
+**Request body** (`application/json`, required)
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `consent` | boolean | yes | Consent |
+
+**Responses**
+
+| Code | Meaning | Body |
+|---|---|---|
+| 201 | Successful Response | `application/json`: any |
+| 422 | Validation Error | `application/json`: HTTPValidationError |
+
+### `POST` `/api/v1/assemblies/{assembly_id}/polis/cycles/{cycle_id}/table-preview`
+
+**Preview Cycle Tables**
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+|---|---|---|---|---|
+| `assembly_id` | path | string | yes |  |
+| `cycle_id` | path | string | yes |  |
+
+**Request body** (`application/json`, required)
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `round_id` | string | yes | Round Id |
+| `mode` | string (`mixed`, `homogeneous`) | no | Mode |
+| `table_size` | integer or null | no | Table Size |
+| `table_count` | integer or null | no | Table Count |
+| `seed` | string or null | no | Seed |
+
+**Responses**
+
+| Code | Meaning | Body |
+|---|---|---|
+| 201 | Successful Response | `application/json`: any |
+| 422 | Validation Error | `application/json`: HTTPValidationError |
+
+### `POST` `/api/v1/assemblies/{assembly_id}/polis/table-plans/{plan_id}/apply`
+
+**Apply Table Plan**
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+|---|---|---|---|---|
+| `assembly_id` | path | string | yes |  |
+| `plan_id` | path | string | yes |  |
+
+**Responses**
+
+| Code | Meaning | Body |
+|---|---|---|
+| 200 | Successful Response | `application/json`: any |
+| 422 | Validation Error | `application/json`: HTTPValidationError |
+
 ### `GET` `/api/v1/assemblies/{assembly_id}/progress`
 
 **Assembly Progress**
@@ -668,6 +918,7 @@ by name on the table's phone.
 |---|---|---|---|---|
 | `assembly_id` | path | string | yes |  |
 | `include_drafts` | query | boolean | no |  |
+| `polis_snapshot_id` | query | string or null | no |  |
 
 **Responses**
 
@@ -686,6 +937,7 @@ by name on the table's phone.
 |---|---|---|---|---|
 | `assembly_id` | path | string | yes |  |
 | `include_drafts` | query | boolean | no |  |
+| `polis_snapshot_id` | query | string or null | no |  |
 
 **Responses**
 
@@ -704,6 +956,7 @@ by name on the table's phone.
 |---|---|---|---|---|
 | `assembly_id` | path | string | yes |  |
 | `include_drafts` | query | boolean | no |  |
+| `polis_snapshot_id` | query | string or null | no |  |
 
 **Responses**
 
@@ -733,14 +986,14 @@ by name on the table's phone.
 
 **Publish Report**
 
-Make the report (approved findings + AI summaries) visible on the
-table recorder phones. AI drafts stay organizer-only either way.
+Publish the report and pin its selected Polis version, if one exists.
 
 **Parameters**
 
 | Name | In | Type | Required | Description |
 |---|---|---|---|---|
 | `assembly_id` | path | string | yes |  |
+| `polis_snapshot_id` | query | string or null | no |  |
 
 **Responses**
 
@@ -753,13 +1006,14 @@ table recorder phones. AI drafts stay organizer-only either way.
 
 **Refresh Final Report**
 
-Re-freeze the published version from the current content.
+Re-freeze the published version from current content and the selected Polis result.
 
 **Parameters**
 
 | Name | In | Type | Required | Description |
 |---|---|---|---|---|
 | `assembly_id` | path | string | yes |  |
+| `polis_snapshot_id` | query | string or null | no |  |
 
 **Responses**
 
@@ -1006,6 +1260,25 @@ own pages): the recorder shows it with a QR code, like the report.
 
 Queue the send to the configured Polis instance; the job does the
 network work. Same gate as the export: the review must be finished.
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+|---|---|---|---|---|
+| `assembly_id` | path | string | yes |  |
+
+**Responses**
+
+| Code | Meaning | Body |
+|---|---|---|
+| 202 | Successful Response | `application/json`: any |
+| 422 | Validation Error | `application/json`: HTTPValidationError |
+
+### `POST` `/api/v1/assemblies/{assembly_id}/seeds/results/refresh`
+
+**Refresh Polis Results**
+
+Queue an aggregate-results refresh; the job performs the HTTP request.
 
 **Parameters**
 

@@ -17,7 +17,10 @@ assembly's frozen report, `POST .../report/publish` and `DELETE .../report/publi
 ## Content
 
 The JSON document has an `assembly` header (name, description, language, kind, status, recording mode, participants and expected participants) and a list of
-rounds. Each round carries:
+rounds. A process report also has a `process` block: ordered step titles and types, completion state,
+linked round/cycle and conversation ids, and the aggregate Polis snapshot id that informed a Citizens
+briefing. JSON, Markdown and PDF carry this sequence. It contains no raw votes, reusable voting codes or
+participant cluster identities. Each round carries:
 
 * its position, title, heading, question, objective and status;
 * an AI summary and the number of recordings;

@@ -119,6 +119,10 @@ CATALOGUE: dict[str, dict[str, str]] = {
             "discussion; {missing} flagged something missing, for the organiser to review."
         ),
         "synthesis_heading": "How the discussion developed",
+        "process_heading": "Citizens–Polis process",
+        "process_complete": "Process complete.",
+        "process_in_progress": "Process in progress.",
+        "process_snapshot": "Based on aggregate Polis snapshot {id}.",
         "carried_forward": "Carried from one session to the next",
         "speaking_comparison": "Speaking balance across tables",
         "speaking_comparison_caveat": (
@@ -276,6 +280,10 @@ CATALOGUE: dict[str, dict[str, str]] = {
             "parte di chi organizza."
         ),
         "synthesis_heading": "Come si è sviluppata la discussione",
+        "process_heading": "Processo Citizens–Polis",
+        "process_complete": "Processo completato.",
+        "process_in_progress": "Processo in corso.",
+        "process_snapshot": "Basato sullo snapshot aggregato Polis {id}.",
         "carried_forward": "Portato da una sessione alla successiva",
         "speaking_comparison": "Equilibrio di parola tra i tavoli",
         "speaking_comparison_caveat": (
@@ -440,6 +448,10 @@ CATALOGUE: dict[str, dict[str, str]] = {
             "Prüfung durch die Organisation."
         ),
         "synthesis_heading": "Wie sich die Diskussion entwickelt hat",
+        "process_heading": "Citizens–Polis-Prozess",
+        "process_complete": "Prozess abgeschlossen.",
+        "process_in_progress": "Prozess läuft.",
+        "process_snapshot": "Basierend auf dem aggregierten Polis-Stand {id}.",
         "carried_forward": "Von einer Sitzung in die nächste übernommen",
         "speaking_comparison": "Redeanteile im Vergleich der Tische",
         "speaking_comparison_caveat": (
@@ -600,6 +612,10 @@ CATALOGUE: dict[str, dict[str, str]] = {
             "l'organisation."
         ),
         "synthesis_heading": "Comment la discussion a évolué",
+        "process_heading": "Processus Citizens–Polis",
+        "process_complete": "Processus terminé.",
+        "process_in_progress": "Processus en cours.",
+        "process_snapshot": "Basé sur l’instantané Polis agrégé {id}.",
         "carried_forward": "Reporté d'une session à la suivante",
         "speaking_comparison": "Équilibre de la parole entre les tables",
         "speaking_comparison_caveat": (
@@ -753,6 +769,10 @@ CATALOGUE: dict[str, dict[str, str]] = {
             "{missing} señalaron que faltaba algo, para que la organización lo revise."
         ),
         "synthesis_heading": "Cómo se desarrolló la discusión",
+        "process_heading": "Proceso Citizens–Polis",
+        "process_complete": "Proceso completado.",
+        "process_in_progress": "Proceso en curso.",
+        "process_snapshot": "Basado en la instantánea Polis agregada {id}.",
         "carried_forward": "Trasladado de una sesión a la siguiente",
         "speaking_comparison": "Equilibrio de intervenciones entre mesas",
         "speaking_comparison_caveat": (

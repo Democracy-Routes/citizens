@@ -556,11 +556,14 @@ def handle_push_polis(session: Session, payload: dict) -> None:
     store = provider_config.default_store()
     try:
         polis_svc.push(
-            session, store, assembly, cycle, allow_empty=bool(payload.get("start_only"))
+            session, store, assembly, cycle, allow_empty=bool(payload.get("start_only")),
+            unsent_only=bool(payload.get("unsent_only")),
         )
     except polis_svc.PolisError as exc:
         if exc.permanent:
             cycle.status = "FAILED"
+            from citizens.services import processes as processes_svc
+            processes_svc.mark_cycle_failed(session, cycle)
         log.error("polis_push_failed", assembly_id=assembly.id, permanent=exc.permanent, status=exc.status)
         if exc.permanent:
             raise PermanentJobError(str(exc)) from exc
@@ -594,6 +597,8 @@ def handle_pull_polis(session: Session, payload: dict) -> None:
     except polis_svc.PolisError as exc:
         if cycle is not None and exc.permanent:
             cycle.status = "FAILED"
+            from citizens.services import processes as processes_svc
+            processes_svc.mark_cycle_failed(session, cycle)
         log.error("polis_pull_failed", assembly_id=assembly.id, permanent=exc.permanent, status=exc.status)
         if exc.permanent:
             raise PermanentJobError(str(exc)) from exc

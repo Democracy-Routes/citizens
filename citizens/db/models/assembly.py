@@ -13,6 +13,7 @@ from citizens.db.models.base import Base, TZDateTime, new_uuid, utcnow
 if TYPE_CHECKING:
     from citizens.db.models.polis_cycles import PolisCycle
     from citizens.db.models.polis_results import PolisResultSnapshot
+    from citizens.db.models.process_steps import ProcessStep
 
 ASSEMBLY_STATUSES = ("DRAFT", "READY", "ACTIVE", "PROCESSING", "REVIEW", "COMPLETE")
 ROUND_STATUSES = ("NOT_STARTED", "ACTIVE", "ENDED", "PROCESSING", "READY_FOR_REVIEW")
@@ -20,8 +21,8 @@ ROUND_STATUSES = ("NOT_STARTED", "ACTIVE", "ENDED", "PROCESSING", "READY_FOR_REV
 # "session": the container behind a standalone Session (services/sessions.py)
 # — persisted this way because every storage path, ownership check and sweep
 # is keyed by assembly_id, but never shown to the user as an assembly.
-ASSEMBLY_KINDS = ("assembly", "session")
-
+# "process": an ordered sequence of Citizens discussions and Polis polls.
+ASSEMBLY_KINDS = ("assembly", "session", "process")
 
 class Assembly(Base):
     __tablename__ = "assemblies"
@@ -139,6 +140,9 @@ class Assembly(Base):
     )
     polis_cycles: Mapped[list["PolisCycle"]] = relationship(
         back_populates="assembly", cascade="all, delete-orphan", order_by="PolisCycle.created_at"
+    )
+    process_steps: Mapped[list["ProcessStep"]] = relationship(
+        back_populates="assembly", cascade="all, delete-orphan", order_by="ProcessStep.position"
     )
 
 

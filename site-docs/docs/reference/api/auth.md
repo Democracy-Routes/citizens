@@ -2,7 +2,7 @@
 
 Sign-in, invitations and password reset in standalone mode.
 
-7 operations. Generated; do not edit.
+9 operations. Generated; do not edit.
 
 ### `GET` `/api/v1/auth/config`
 
@@ -68,6 +68,42 @@ The signed-in person. In Nextcloud mode only the id is known here.
 | `language` | string (`en`, `it`, `de`, `fr`, `es`) or null | no | Language |
 | `current_password` | string or null | no | Current Password |
 | `password` | string or null | no | Password |
+
+**Responses**
+
+| Code | Meaning | Body |
+|---|---|---|
+| 200 | Successful Response | `application/json`: any |
+| 422 | Validation Error | `application/json`: HTTPValidationError |
+
+### `GET` `/api/v1/auth/oidc/callback`
+
+**Oidc Callback**
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+|---|---|---|---|---|
+| `code` | query | string or null | no |  |
+| `state` | query | string or null | no |  |
+| `error` | query | string or null | no |  |
+
+**Responses**
+
+| Code | Meaning | Body |
+|---|---|---|
+| 200 | Successful Response | `application/json`: any |
+| 422 | Validation Error | `application/json`: HTTPValidationError |
+
+### `GET` `/api/v1/auth/oidc/login`
+
+**Oidc Login**
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+|---|---|---|---|---|
+| `next` | query | string | no |  |
 
 **Responses**
 

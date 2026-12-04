@@ -2,7 +2,7 @@
 
 The routes phones and participants call, authenticated by the bearer token of their session rather than by an organizer sign-in.
 
-48 operations. Generated; do not edit.
+49 operations. Generated; do not edit.
 
 ### `POST` `/api/v1/public/capabilities/peek`
 
@@ -285,6 +285,32 @@ messages, labelled as the facilitator's.
 | Code | Meaning | Body |
 |---|---|---|
 | 200 | Successful Response | `application/json`: any |
+| 422 | Validation Error | `application/json`: HTTPValidationError |
+
+### `POST` `/api/v1/public/participant/polis-link`
+
+**Participant Polis Link**
+
+A participant explicitly opts into a personal voting link; others stay anonymous.
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+|---|---|---|---|---|
+| `authorization` | header | string | no |  |
+
+**Request body** (`application/json`, required)
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `cycle_id` | string | yes | Cycle Id |
+| `consent` | boolean | yes | Consent |
+
+**Responses**
+
+| Code | Meaning | Body |
+|---|---|---|
+| 201 | Successful Response | `application/json`: any |
 | 422 | Validation Error | `application/json`: HTTPValidationError |
 
 ### `GET` `/api/v1/public/participant/report`

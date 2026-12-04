@@ -10,7 +10,15 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from citizens.db.models import Assembly, Participant, Recording, Round, Table, TableAssignment
+from citizens.db.models import (
+    Assembly,
+    Participant,
+    ProcessStep,
+    Recording,
+    Round,
+    Table,
+    TableAssignment,
+)
 from citizens.domain import schemas
 from citizens.domain.tables import color_for
 from citizens.services.audit import record_audit_event
@@ -178,6 +186,13 @@ def _reorder_round(round_: Round, new_position: int) -> None:
 
 
 def delete_round(session: Session, round_: Round) -> None:
+    linked = session.execute(
+        select(ProcessStep.id).where(ProcessStep.round_id == round_.id).limit(1)
+    ).first()
+    if linked is not None:
+        raise HTTPException(
+            status_code=409, detail="A process step keeps this session as immutable history"
+        )
     assembly = round_.assembly
     assembly.rounds.remove(round_)
     for index, item in enumerate(sorted(assembly.rounds, key=lambda r: r.position), start=1):

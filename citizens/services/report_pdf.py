@@ -349,6 +349,31 @@ def _finding(pdf: _ReportPDF, finding: dict, cross: bool, language: str | None) 
     pdf.ln(3)
 
 
+def _process_summary(pdf: _ReportPDF, process: dict | None, language: str | None) -> None:
+    if not process:
+        return
+    pdf.section_banner(text(language, "process_heading"))
+    pdf.text_block(
+        text(language, "process_complete" if process["complete"] else "process_in_progress"),
+        size=9.5,
+        color=MUTED,
+    )
+    for step in process["steps"]:
+        pdf.text_block(
+            f"{step['position']}. {step['title']} — {step['type']} · {step['status']}",
+            size=9.5,
+            height=4.8,
+        )
+        if step.get("result_snapshot_id"):
+            pdf.text_block(
+                text(language, "process_snapshot", id=step["result_snapshot_id"]),
+                size=8.5,
+                color=MUTED,
+                height=4.4,
+            )
+    pdf.ln(2)
+
+
 def _polis_results(pdf: _ReportPDF, state: dict | None, language: str | None) -> None:
     result = (state or {}).get("result")
     if not result:
@@ -586,6 +611,7 @@ def render_pdf(report: dict, logo_path: Path | None = None,
         ):
             pdf.text_block(no_findings, color=MUTED)
 
+    _process_summary(pdf, report.get("process"), language)
     _polis_results(pdf, report.get("polis_results"), language)
 
     # The rule and the note are one thing. Drawn without measuring, the rule

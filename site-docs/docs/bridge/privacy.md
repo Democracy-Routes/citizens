@@ -62,10 +62,11 @@ information to participants: the statements derived from their discussion will b
 | The conversation id, three links, push time and per-statement `tid` | Citizens database, deleted with the assembly |
 | Aggregate Polis result snapshots (counts, consensus and opinion groups) | Citizens database, deduplicated by content within each cycle and deleted with the assembly; only an explicitly selected version is republished in a frozen report |
 | Cycle ids, conversation ids, direction/origin, status, links and timestamps | Citizens database, deleted with the assembly; participant/table relationships exist only through an explicit consented link or applied plan |
+| Process step order, configuration, state, linked round/cycle and pinned source snapshot id | Citizens database (migration 0048), deleted with the backing assembly; reports contain only this sequence and provenance, never raw votes, reusable codes or participant cluster identities |
 | Consented xid hash, encrypted vault value, consent/expiry/revocation and current group | Citizens database (migration 0047); 30-day expiry and cascade deletion; no plaintext reusable code is stored |
 | API key (Polis side) | Polis database; revoked with `delete-apikey.sh` |
 | API key (Citizens side) | Citizens Settings, stored as sensitive configuration, never returned by any API or logged |
 | Conversation, statements, votes, participant cookies | Polis database, kept until the conversation is deleted by hand (the purge is off) |
 
-Deleting an assembly in Citizens deletes its seeds, result snapshots and stored links; it does not delete the Polis conversation. Withdrawing
+Deleting an assembly in Citizens deletes its seeds, result snapshots, process steps and stored links; it does not delete the Polis conversation. Removing a future process step likewise deletes no external data. Withdrawing
 the poll from the devices does not close it either. Close or delete it on Polis.

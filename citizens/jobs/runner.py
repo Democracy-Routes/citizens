@@ -25,7 +25,7 @@ from datetime import timedelta
 from sqlalchemy import and_, or_, select
 
 from citizens.config import get_settings
-from citizens.db.models import AppJob
+from citizens.db.models import AppJob, PolisCycle
 from citizens.db.models.base import utcnow
 from citizens.db.session import session_scope
 from citizens.jobs.handlers import HANDLERS, CapacityBusyError, PermanentJobError
@@ -138,6 +138,18 @@ def _run_job(job_id: str) -> None:
         _mark_active(job_id, False)
 
 
+def _mark_process_job_failed(session, job: AppJob) -> None:
+    if job.state != "FAILED" or job.type not in {"PUSH_POLIS", "PULL_POLIS"}:
+        return
+    cycle_id = json.loads(job.payload_json).get("cycle_id")
+    if not cycle_id:
+        return
+    cycle = session.get(PolisCycle, cycle_id)
+    if cycle is not None:
+        from citizens.services import processes as processes_svc
+        processes_svc.mark_cycle_failed(session, cycle)
+
+
 def _release_job_after_failure(job_id: str) -> None:
     try:
         with session_scope() as session:
@@ -152,6 +164,7 @@ def _release_job_after_failure(job_id: str) -> None:
                 job.state = "RETRY"
                 delay = min(BACKOFF_BASE_SECONDS * (2 ** (job.attempts - 1)), BACKOFF_MAX_SECONDS)
                 job.next_attempt_at = utcnow() + timedelta(seconds=delay)
+            _mark_process_job_failed(session, job)
     except Exception:
         # nothing more we can do here; the lease reclaim in _claim_next_job is
         # the backstop
@@ -214,6 +227,7 @@ def _run_job_inner(job_id: str) -> None:
             job.state = "SUCCEEDED"
             job.locked_at = None
             log.info("job_succeeded", job_id=job.id, job_type=job.type)
+        _mark_process_job_failed(session, job)
 
 
 def _worker_count(workers: int | None) -> int:

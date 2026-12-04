@@ -349,6 +349,60 @@ def _finding(pdf: _ReportPDF, finding: dict, cross: bool, language: str | None) 
     pdf.ln(3)
 
 
+def _polis_results(pdf: _ReportPDF, state: dict | None, language: str | None) -> None:
+    result = (state or {}).get("result")
+    if not result:
+        return
+    pdf.section_banner(text(language, "polis_heading"))
+    pdf.text_block(
+        text(
+            language, "polis_generated",
+            date=result["generated_at"], tick=result["calculation"].get("math_tick"),
+        ),
+        size=8.5, color=MUTED, height=4.4,
+    )
+    participation = result["participation"]
+    votes = result["votes"]
+    pdf.text_block(text(
+        language, "polis_participation", voters=participation["voters"],
+        participants=participation["participants"], analysis=participation["voters_in_analysis"],
+    ), height=5)
+    pdf.text_block(text(
+        language, "polis_votes", total=votes["total"], agree=votes["agree"],
+        disagree=votes["disagree"], **{"pass": votes["pass"]},
+    ), height=5)
+    for direction in ("agree", "disagree"):
+        entries = result["consensus"][direction]
+        if not entries:
+            continue
+        pdf.group_heading(text(language, f"polis_consensus_{direction}"))
+        for entry in entries:
+            pdf.text_block(text(
+                language, "polis_consensus_statement", text=entry["text"],
+                success=entry["n_success"], trials=entry["n_trials"],
+            ), height=5, indent=4)
+    statements = {statement["tid"]: statement["text"] for statement in result["statements"]}
+    groups = [group for group in result["groups"] if any(
+        statement["representative"] for statement in group["statements"]
+    )]
+    if groups:
+        pdf.group_heading(text(language, "polis_groups"))
+    for group in groups:
+        pdf.text_block(
+            text(language, "polis_group", number=group["id"] + 1, size=group["size"]),
+            size=10.5, style="B", height=5,
+        )
+        for statement in group["statements"]:
+            representative = statement["representative"]
+            if representative is None:
+                continue
+            pdf.text_block(text(
+                language, f"polis_representative_{representative['direction']}",
+                text=statements[statement["tid"]], agree=statement["agree"],
+                disagree=statement["disagree"], **{"pass": statement["pass"]},
+            ), height=5, indent=4)
+
+
 def render_pdf(report: dict, logo_path: Path | None = None,
                organization_name: str = "") -> bytes:
     assembly = report["assembly"]
@@ -531,6 +585,8 @@ def render_pdf(report: dict, logo_path: Path | None = None,
             and not tables_with_content
         ):
             pdf.text_block(no_findings, color=MUTED)
+
+    _polis_results(pdf, report.get("polis_results"), language)
 
     # The rule and the note are one thing. Drawn without measuring, the rule
     # landed near the foot of the page and the note overflowed, leaving two

@@ -17,6 +17,11 @@ import type {
 	Invite,
 	InviteGenerated,
 	Participant,
+	PolisCycle,
+	PolisCycleListing,
+	PolisParticipantLinkInfo,
+	PolisParticipantLinkRow,
+	PolisTablePlan,
 	ProvidersSummary,
 	VoskModelsResponse,
 	RecordNowOut,
@@ -326,10 +331,11 @@ export const api = {
 		),
 	recluster: (roundId: string) =>
 		request<{ queued: boolean }>('POST', `/api/v1/rounds/${roundId}/recluster`),
-	assemblyReport: (assemblyId: string, includeDrafts: boolean) =>
+	assemblyReport: (assemblyId: string, includeDrafts: boolean, polisSnapshotId?: string) =>
 		request<ReportData>(
 			'GET',
-			`/api/v1/assemblies/${assemblyId}/report?include_drafts=${includeDrafts}`,
+			`/api/v1/assemblies/${assemblyId}/report?include_drafts=${includeDrafts}` +
+				(polisSnapshotId ? `&polis_snapshot_id=${encodeURIComponent(polisSnapshotId)}` : ''),
 		),
 	/** Progress plus the newest FAILED synthesis/cross-table job, if any (R25).
 	 * A separate endpoint from the report itself: lifecycle.assembly_progress()
@@ -337,8 +343,12 @@ export const api = {
 	 * when one of those jobs gave up. */
 	assemblyProgress: (assemblyId: string) =>
 		request<AssemblyProgress>('GET', `/api/v1/assemblies/${assemblyId}/progress`),
-	publishReport: (assemblyId: string) =>
-		request<{ published_at: string }>('POST', `/api/v1/assemblies/${assemblyId}/report/publish`),
+	publishReport: (assemblyId: string, polisSnapshotId?: string) =>
+		request<{ published_at: string }>(
+			'POST',
+			`/api/v1/assemblies/${assemblyId}/report/publish` +
+				(polisSnapshotId ? `?polis_snapshot_id=${encodeURIComponent(polisSnapshotId)}` : ''),
+		),
 	unpublishReport: (assemblyId: string) =>
 		request<void>('DELETE', `/api/v1/assemblies/${assemblyId}/report/publish`),
 	closeSession: (assemblyId: string) =>
@@ -348,8 +358,12 @@ export const api = {
 		),
 	reopenSession: (assemblyId: string) =>
 		request<void>('DELETE', `/api/v1/assemblies/${assemblyId}/close`),
-	refreshFinalReport: (assemblyId: string) =>
-		request<{ final_report_at: string }>('POST', `/api/v1/assemblies/${assemblyId}/report/refresh`),
+	refreshFinalReport: (assemblyId: string, polisSnapshotId?: string) =>
+		request<{ final_report_at: string }>(
+			'POST',
+			`/api/v1/assemblies/${assemblyId}/report/refresh` +
+				(polisSnapshotId ? `?polis_snapshot_id=${encodeURIComponent(polisSnapshotId)}` : ''),
+		),
 	/** Queue "How the discussion developed" across sessions (at least two with a summary). */
 	generateSynthesis: (assemblyId: string) =>
 		request<{ queued: boolean; sessions: number }>('POST', `/api/v1/assemblies/${assemblyId}/synthesis`),
@@ -379,6 +393,55 @@ export const api = {
 		}>('GET', `/api/v1/assemblies/${assemblyId}/seeds/poll-qr`),
 	pushSeeds: (assemblyId: string) =>
 		request<{ queued: boolean }>('POST', `/api/v1/assemblies/${assemblyId}/seeds/push`),
+	refreshPolisResults: (assemblyId: string) =>
+		request<{ queued: boolean; cycle_id?: string }>('POST', `/api/v1/assemblies/${assemblyId}/seeds/results/refresh`),
+	listPolisCycles: (assemblyId: string) =>
+		request<PolisCycleListing>('GET', `/api/v1/assemblies/${assemblyId}/polis/cycles`),
+	selectPolisCycle: (assemblyId: string, cycleId: string) =>
+		request<{ active_cycle_id: string; cycle: PolisCycle }>(
+			'POST', `/api/v1/assemblies/${assemblyId}/polis/cycles/select`, { cycle_id: cycleId },
+		),
+	startPolisCycle: (assemblyId: string) =>
+		request<{ queued: boolean; cycle: PolisCycle }>(
+			'POST', `/api/v1/assemblies/${assemblyId}/polis/cycles/start`,
+		),
+	attachPolisCycle: (assemblyId: string, conversationId: string) =>
+		request<{ queued: boolean; cycle: PolisCycle }>(
+			'POST', `/api/v1/assemblies/${assemblyId}/polis/cycles/attach`, { conversation_id: conversationId },
+		),
+	previewPolisBriefing: (assemblyId: string, cycleId: string) =>
+		request<{ cycle_id: string; snapshot_id: string; question: string }>(
+			'GET', `/api/v1/assemblies/${assemblyId}/polis/cycles/${cycleId}/briefing`,
+		),
+	createPolisBriefing: (assemblyId: string, cycleId: string) =>
+		request<{ round: { id: string; position: number; title: string; question: string; status: string }; cycle: PolisCycle }>(
+			'POST', `/api/v1/assemblies/${assemblyId}/polis/cycles/${cycleId}/briefing`,
+		),
+	listPolisParticipantLinks: (assemblyId: string, cycleId: string) =>
+		request<{ cycle_id: string; participants: PolisParticipantLinkRow[] }>(
+			'GET', `/api/v1/assemblies/${assemblyId}/polis/cycles/${cycleId}/participants`,
+		),
+	issuePolisParticipantLink: (assemblyId: string, cycleId: string, participantId: string, consent: boolean) =>
+		request<{ url: string; link: PolisParticipantLinkInfo; created: boolean }>(
+			'POST', `/api/v1/assemblies/${assemblyId}/polis/cycles/${cycleId}/participants/${participantId}/link`,
+			{ consent },
+		),
+	revokePolisParticipantLink: (assemblyId: string, cycleId: string, participantId: string) =>
+		request<void>(
+			'DELETE', `/api/v1/assemblies/${assemblyId}/polis/cycles/${cycleId}/participants/${participantId}/link`,
+		),
+	refreshPolisParticipantLinks: (assemblyId: string, cycleId: string) =>
+		request<{ queued: boolean }>(
+			'POST', `/api/v1/assemblies/${assemblyId}/polis/cycles/${cycleId}/participants/refresh`,
+		),
+	previewPolisTables: (
+		assemblyId: string, cycleId: string,
+		payload: { round_id: string; mode: 'mixed' | 'homogeneous'; table_size?: number; table_count?: number; seed?: string },
+	) => request<PolisTablePlan & { created: boolean }>(
+		'POST', `/api/v1/assemblies/${assemblyId}/polis/cycles/${cycleId}/table-preview`, payload,
+	),
+	applyPolisTablePlan: (assemblyId: string, planId: string) =>
+		request<PolisTablePlan>('POST', `/api/v1/assemblies/${assemblyId}/polis/table-plans/${planId}/apply`),
 	createSeed: (assemblyId: string, text: string) =>
 		request<StatementSeed>('POST', `/api/v1/assemblies/${assemblyId}/seeds`, { text }),
 	updateSeed: (

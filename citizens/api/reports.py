@@ -16,6 +16,7 @@ from citizens.services import lifecycle, zero_retention
 from citizens.services.assemblies import get_owned_assembly
 from citizens.services.audit import record_audit_event
 from citizens.services.branding import logo_path, organization_name
+from citizens.services.polis import SnapshotNotFound
 from citizens.services.report import build_report, render_markdown
 from citizens.services.report_pdf import render_pdf
 
@@ -41,15 +42,27 @@ def _require_closed(assembly) -> None:
         )
 
 
+def _build_report(session, assembly, include_drafts: bool, polis_snapshot_id: str | None) -> dict:
+    try:
+        return build_report(
+            session, assembly,
+            include_drafts=include_drafts,
+            polis_snapshot_id=polis_snapshot_id,
+        )
+    except SnapshotNotFound as exc:
+        raise HTTPException(status_code=404, detail="Polis result snapshot not found") from exc
+
+
 @router.get("/assemblies/{assembly_id}/report")
 def assembly_report(
     assembly_id: str,
     user: CurrentUser,
     session: ReadDB,
     include_drafts: Annotated[bool, Query()] = False,
+    polis_snapshot_id: Annotated[str | None, Query()] = None,
 ):
     assembly = get_owned_assembly(session, assembly_id, user)
-    return build_report(session, assembly, include_drafts=include_drafts)
+    return _build_report(session, assembly, include_drafts, polis_snapshot_id)
 
 
 @router.get("/assemblies/{assembly_id}/report.md")
@@ -58,10 +71,13 @@ def assembly_report_markdown(
     user: CurrentUser,
     session: ReadDB,
     include_drafts: Annotated[bool, Query()] = False,
+    polis_snapshot_id: Annotated[str | None, Query()] = None,
 ):
     assembly = get_owned_assembly(session, assembly_id, user)
     _require_closed(assembly)
-    markdown = render_markdown(build_report(session, assembly, include_drafts=include_drafts))
+    markdown = render_markdown(
+        _build_report(session, assembly, include_drafts, polis_snapshot_id)
+    )
     return PlainTextResponse(
         markdown,
         media_type="text/markdown; charset=utf-8",
@@ -75,6 +91,7 @@ def assembly_report_pdf(
     user: CurrentUser,
     session: ReadDB,
     include_drafts: Annotated[bool, Query()] = False,
+    polis_snapshot_id: Annotated[str | None, Query()] = None,
 ):
     assembly = get_owned_assembly(session, assembly_id, user)
     _require_closed(assembly)
@@ -85,7 +102,7 @@ def assembly_report_pdf(
         pdf = retained.read_bytes()
     else:
         pdf = render_pdf(
-            build_report(session, assembly, include_drafts=include_drafts),
+            _build_report(session, assembly, include_drafts, polis_snapshot_id),
             logo_path(),
             organization_name(),
         )
@@ -120,11 +137,19 @@ def reopen_session(assembly_id: str, user: CurrentUser, session: DB):
 
 
 @router.post("/assemblies/{assembly_id}/report/refresh")
-def refresh_final_report(assembly_id: str, user: CurrentUser, session: DB):
-    """Re-freeze the published version from the current content."""
+def refresh_final_report(
+    assembly_id: str,
+    user: CurrentUser,
+    session: DB,
+    polis_snapshot_id: Annotated[str | None, Query()] = None,
+):
+    """Re-freeze the published version from current content and the selected Polis result."""
     assembly = get_owned_assembly(session, assembly_id, user)
     _require_closed(assembly)
-    lifecycle.snapshot_final_report(session, assembly)
+    try:
+        lifecycle.snapshot_final_report(session, assembly, polis_snapshot_id=polis_snapshot_id)
+    except SnapshotNotFound as exc:
+        raise HTTPException(status_code=404, detail="Polis result snapshot not found") from exc
     record_audit_event(session, "final_report_refreshed", "assembly", assembly.id, actor=user)
     return {"final_report_at": assembly.final_report_at.isoformat()}
 
@@ -177,12 +202,26 @@ def assembly_progress(assembly_id: str, user: CurrentUser, session: ReadDB):
 
 
 @router.post("/assemblies/{assembly_id}/report/publish")
-def publish_report(assembly_id: str, user: CurrentUser, session: DB):
-    """Make the report (approved findings + AI summaries) visible on the
-    table recorder phones. AI drafts stay organizer-only either way."""
+def publish_report(
+    assembly_id: str,
+    user: CurrentUser,
+    session: DB,
+    polis_snapshot_id: Annotated[str | None, Query()] = None,
+):
+    """Publish the report and pin its selected Polis version, if one exists."""
+    from citizens.services import polis as polis_svc
+
     assembly = get_owned_assembly(session, assembly_id, user)
+    try:
+        results = polis_svc.report_results(session, assembly, snapshot_id=polis_snapshot_id)
+    except SnapshotNotFound as exc:
+        raise HTTPException(status_code=404, detail="Polis result snapshot not found") from exc
+    assembly.polis_published_snapshot_id = results["selected_snapshot_id"] if results else None
     assembly.report_published_at = utcnow()
-    record_audit_event(session, "report_published", "assembly", assembly.id, actor=user)
+    record_audit_event(
+        session, "report_published", "assembly", assembly.id, actor=user,
+        data={"polis_snapshot_id": assembly.polis_published_snapshot_id},
+    )
     return {"published_at": assembly.report_published_at.isoformat()}
 
 

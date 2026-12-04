@@ -252,6 +252,92 @@
 			"UPLOAD_INCOMPLETE": "Nicht die gesamte Aufnahme hat den Server erreicht."
 		}
 	},
+	"polisTables": {
+		"advanced": "Optionale Teilnehmendenlinks und Tischzuweisung",
+		"privacy": "Persönliche Abstimmungslinks nur mit ausdrücklicher Einwilligung ausstellen. Personen ohne Link können weiter abstimmen und gelten als ohne Gruppe.",
+		"refresh": "Gruppenzuordnungen aktualisieren",
+		"notLinked": "Kein persönlicher Link",
+		"linkState": { "ISSUED": "Link ausgestellt", "REVOKED": "Link widerrufen", "EXPIRED": "Link abgelaufen" },
+		"group": "Meinungsgruppe {id}",
+		"ungrouped": "Ohne Gruppe",
+		"consent": "Die Person hat ausdrücklich einem persönlichen Abstimmungslink zugestimmt",
+		"issue": "Link ausstellen",
+		"revoke": "Link widerrufen",
+		"linkIssued": "Abstimmungslink für {who} ausgestellt",
+		"linkRevoked": "Link widerrufen und gespeicherte Zugangsdaten gelöscht",
+		"refreshQueued": "Aktualisierung der Gruppen eingereiht",
+		"round": "Nicht gestartete Sitzung",
+		"mode": "Tischzuweisung",
+		"mixed": "Gemischte Gruppen",
+		"homogeneous": "Homogene Gruppen",
+		"tableSize": "Angestrebte Tischgröße",
+		"preview": "Tischvorschau",
+		"warning": {
+			"no_participants": "Es gibt keine Teilnehmenden zuzuweisen.",
+			"no_tables": "Keine Tische angefordert; alle bleiben nicht zugewiesen.",
+			"capacity_exceeded": "Die gewünschte Kapazität reicht nicht für alle.",
+			"empty_tables": "Überschüssige leere Tische bleiben in der Vorschau.",
+			"ungrouped_participants": "Personen ohne Gruppe werden als eigene Gruppe ausgeglichen.",
+			"small_groups": "Einige Gruppen sind zu klein für jeden Tisch.",
+			"uneven_tables": "Einige Tische sind kleiner, weil die Zahl nicht aufgeht.",
+			"mixed_clusters": "Unteilbare Restgruppen teilen sich im homogenen Modus teilweise einen Tisch."
+		},
+		"tableSummary": "Tisch {number}: {size} zugewiesen, Kapazität {capacity}",
+		"counts": "{ungrouped} ohne Gruppe · {unassigned} nicht zugewiesen",
+		"apply": "Diese Vorschau anwenden",
+		"applyTitle": "Tischvorschau anwenden?",
+		"applyBody": "Schreibt die Vorschau in eine nicht gestartete Sitzung ohne Aufnahmen oder Zuweisungen. Sind inzwischen welche entstanden, verweigert der Server die Anwendung ohne zu überschreiben.",
+		"applied": "Zuweisungen angewendet",
+		"revokeTitle": "Diesen Abstimmungslink widerrufen?",
+		"revokeBody": "Widerruft den Link für {who} und löscht die gespeicherten wiederverwendbaren Zugangsdaten. Eine bereits abgegebene anonyme Stimme wird nicht gelöscht."
+	},
+	"polisCycles": {
+		"title": "Polis-Gespräche und -Zyklen",
+		"active": "Aktives Gespräch",
+		"origin": { "CITIZENS": "Von Citizens gestartet", "POLIS": "Aus Polis verbunden" },
+		"direction": {
+			"CITIZENS_TO_POLIS": "Aussagen von Citizens zu Polis",
+			"POLIS_TO_CITIZENS": "Ergebnisse von Polis zu Citizens",
+			"BIDIRECTIONAL": "Wiederholter Citizens–Polis-Zyklus"
+		},
+		"status": { "PLANNED": "Geplant", "CHECKING": "Zugriff wird geprüft", "ACTIVE": "Aktiv", "FAILED": "Fehlgeschlagen", "CLOSED": "Geschlossen" },
+		"start": "Neues Gespräch starten",
+		"started": "Neues Polis-Gespräch eingereiht",
+		"attach": "Vorhandenes verbinden",
+		"attached": "Verbundenes Gespräch zur Eigentümerprüfung eingereiht",
+		"attachPlaceholder": "Id des vorhandenen Polis-Gesprächs",
+		"previewBriefing": "Briefing-Entwurf in der Vorschau",
+		"createBriefing": "Sitzungsentwurf aus dieser Vorschau erstellen",
+		"briefingCreated": "Briefing-Sitzungsentwurf erstellt"
+	},
+	"polisResults": {
+		"title": "Polis-Ergebnisse",
+		"refresh": "Ergebnisse aktualisieren",
+		"refreshingShort": "Wird aktualisiert…",
+		"refreshing": "Aggregierte Ergebnisse werden von Polis aktualisiert…",
+		"queued": "Aktualisierung der Polis-Ergebnisse eingereiht",
+		"failed": "Aktualisierung der Polis-Ergebnisse fehlgeschlagen: {detail}",
+		"notReady": "Polis hat Teilnahmezahlen, aber die Berechnung der Meinungsgruppen ist noch nicht fertig. Später erneut aktualisieren.",
+		"empty": "Es wurden noch keine Polis-Ergebnisse abgerufen.",
+		"generatedAt": "Von Polis berechnet am {date}",
+		"participation": "{voters} Stimmabgaben · {participants} Teilnehmende · {analysis} in Meinungsgruppen einbezogen",
+		"votes": "{total} Stimmen: {agree} Zustimmung · {disagree} Ablehnung · {pass} Enthaltung",
+		"consensus": {
+			"agree": "Konsens durch Zustimmung",
+			"disagree": "Konsens durch Ablehnung"
+		},
+		"consensusCount": "({success} von {trials})",
+		"groups": "Meinungsgruppen",
+		"group": "Gruppe {number} · {size} Teilnehmende",
+		"representative": {
+			"agree": "Repräsentative Zustimmung: {text} ({agree} Zustimmung, {disagree} Ablehnung, {pass} Enthaltung)",
+			"disagree": "Repräsentative Ablehnung: {text} ({agree} Zustimmung, {disagree} Ablehnung, {pass} Enthaltung)"
+		},
+		"snapshot": "Ergebnisversion",
+		"latest": "Neuestes fertiges Ergebnis",
+		"mathTick": "Berechnung {tick}",
+		"selectionHint": "Wähle die Version für diese Vorschau und ihre Downloads. Ein eingefrorener oder veröffentlichter Bericht ändert sich erst, wenn du Veröffentlichte Version aktualisieren drückst."
+	},
 	"seeds": {
 		"title": "Polis-Seeds",
 		"lead": "Kurze Aussagen für eine Polis-Konversation, formuliert aus den genehmigten Ergebnissen. Prüfen Sie jede einzelne; nur genehmigte Aussagen werden exportiert.",

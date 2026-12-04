@@ -550,8 +550,13 @@ def _published_report_of(session: Session, assembly: Assembly | None) -> tuple:
     snapshot = frozen_report(assembly)
     if snapshot is not None:
         return assembly, snapshot
-    # approved findings only — AI drafts never reach participants
-    return assembly, build_report(session, assembly, include_drafts=False)
+    # An interim publication is pinned too: a later PULL_POLIS must not add or
+    # replace the Polis section until the organizer explicitly publishes again.
+    return assembly, build_report(
+        session, assembly, include_drafts=False,
+        polis_snapshot_id=assembly.polis_published_snapshot_id,
+        include_polis_results=assembly.polis_published_snapshot_id is not None,
+    )
 
 
 @router.get("/recorder/report")
@@ -874,6 +879,44 @@ def participant_status(participant_session: ParticipantSess, session: ReadDB):
     payload = consent_svc.participant_status(session, participant_session, available)
     payload["poll_url"] = _poll_url(assembly) if assembly is not None else None
     return payload
+
+
+class PolisLinkConsentIn(BaseModel):
+    cycle_id: str = Field(min_length=1, max_length=36)
+    consent: bool
+
+
+@router.post("/participant/polis-link", status_code=201)
+def participant_polis_link(
+    data: PolisLinkConsentIn, participant_session: ParticipantSess, session: DB
+):
+    """A participant explicitly opts into a personal voting link; others stay anonymous."""
+    from citizens.db.models import Participant
+    from citizens.services import polis_cycles as cycles_svc
+    from citizens.services import polis_participants as participants_svc
+    from citizens.services.audit import record_audit_event
+
+    if not data.consent:
+        raise HTTPException(status_code=409, detail="Explicit linkage consent is required")
+    assembly = session.get(Assembly, participant_session.assembly_id)
+    participant = session.get(Participant, participant_session.participant_id)
+    if assembly is None or participant is None:
+        raise HTTPException(status_code=404, detail="Participant not found")
+    cycle = cycles_svc.get(session, assembly, data.cycle_id)
+    if cycle is None:
+        raise HTTPException(status_code=404, detail="Polis cycle not found")
+    try:
+        link, url, _ = participants_svc.issue_link(
+            session, assembly, cycle, participant,
+            actor=participant.id, consent_method="PARTICIPANT",
+        )
+    except participants_svc.ParticipantLinkError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    record_audit_event(
+        session, "polis_participant_link_issued", "polis_participant_link", link.id,
+        actor=participant.id, data={"cycle_id": cycle.id, "method": "PARTICIPANT"},
+    )
+    return {"url": url, "link": participants_svc.link_payload(link)}
 
 
 class ValidateIn(BaseModel):
@@ -1230,9 +1273,10 @@ def _table_summary(session: Session, assembly_id: str, recorder_session: Recorde
 
 def _poll_url(assembly: Assembly) -> str | None:
     """The Polis voting link, only while the organizer has it published."""
-    if assembly.polis_published_at is None or not assembly.polis_url:
+    url = assembly.polis_published_url or assembly.polis_url
+    if assembly.polis_published_at is None or not url:
         return None
-    return assembly.polis_url
+    return url
 
 
 def _report_available(

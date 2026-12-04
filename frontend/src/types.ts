@@ -720,9 +720,146 @@ export interface ReportSynthesis {
 	generated_at?: string | null
 }
 
+export interface PolisResultSnapshotInfo {
+	id: string
+	status: 'ready' | 'not_ready'
+	math_tick: number | null
+	generated_at: string
+	fetched_at: string
+}
+
+export interface PolisConsensusEntry {
+	tid: number
+	text: string
+	n_success: number
+	n_trials: number
+	p_success: number | null
+	p_test: number | null
+}
+
+export interface PolisResultsPayload {
+	schema: 'citizens.polis-results/1'
+	conversation: { id: string; topic: string }
+	generated_at: string
+	calculation: { status: 'ready' | 'not_ready'; math_tick: number | null }
+	participation: { participants: number; voters: number; voters_in_analysis: number }
+	votes: { total: number; agree: number; disagree: number; pass: number }
+	statements: Array<{
+		tid: number
+		text: string
+		agree: number
+		disagree: number
+		pass: number
+		group_informed_consensus: number | null
+	}>
+	groups: Array<{
+		id: number
+		size: number
+		statements: Array<{
+			tid: number
+			agree: number
+			disagree: number
+			pass: number
+			representative: {
+				direction: 'agree' | 'disagree'
+				n_success: number
+				n_trials: number
+				p_success: number | null
+				p_test: number | null
+				repness: number | null
+				repness_test: number | null
+				best_agree: boolean
+			} | null
+		}>
+	}>
+	consensus: { agree: PolisConsensusEntry[]; disagree: PolisConsensusEntry[] }
+}
+
+export interface PolisCycle {
+	id: string
+	conversation_id: string | null
+	origin: 'CITIZENS' | 'POLIS'
+	direction: 'CITIZENS_TO_POLIS' | 'POLIS_TO_CITIZENS' | 'BIDIRECTIONAL'
+	status: 'PLANNED' | 'CHECKING' | 'ACTIVE' | 'FAILED' | 'CLOSED'
+	url: string | null
+	moderation_url: string | null
+	report_url: string | null
+	round_id: string | null
+	result_snapshot_id: string | null
+	pushed_at: string | null
+	results_fetched_at: string | null
+	closed_at: string | null
+	created_at: string
+	latest_status: 'ready' | 'not_ready' | null
+	latest_math_tick: number | null
+}
+
+export interface PolisParticipantLinkInfo {
+	state: 'ISSUED' | 'REVOKED' | 'EXPIRED'
+	consent_method: 'ORGANIZER' | 'PARTICIPANT'
+	consent_at: string
+	expires_at: string
+	revoked_at: string | null
+	mapping_state: 'PENDING' | 'MAPPED' | 'UNGROUPED'
+	group_id: number | null
+	mapped_at: string | null
+	math_tick: number | null
+}
+
+export interface PolisParticipantLinkRow {
+	participant_id: string
+	label: string
+	name: string
+	link: PolisParticipantLinkInfo | null
+}
+
+export interface PolisTablePlan {
+	id: string
+	cycle_id: string
+	round_id: string
+	status: 'PREVIEW' | 'APPLIED'
+	created_at: string
+	applied_at: string | null
+	applied_by: string | null
+	preview: {
+		mode: 'mixed' | 'homogeneous'
+		seed: string | number
+		table_size: number
+		table_count: number
+		assignments: Array<{ participant_id: string; table_number: number }>
+		tables: Array<{
+			number: number; participant_ids: string[]; size: number; capacity: number
+			clusters: Record<string, number>; ungrouped_count: number
+		}>
+		ungrouped: string[]
+		unassigned: string[]
+		warnings: Array<{ code: string; message: string }>
+	}
+}
+
+export interface PolisCycleListing {
+	active_cycle_id: string | null
+	cycles: PolisCycle[]
+}
+
+export interface PolisResultsState {
+	latest: { snapshot: PolisResultSnapshotInfo; result: PolisResultsPayload } | null
+	job: JobInfo | null
+}
+
+export interface PolisReportResults {
+	cycle_id?: string | null
+	selected_snapshot_id: string | null
+	available_snapshots: PolisResultSnapshotInfo[]
+	latest_status: 'ready' | 'not_ready' | null
+	refresh_job: JobInfo | null
+	result: PolisResultsPayload | null
+}
+
 export interface ReportData {
 	/** present once the analysis model has written it; null before */
 	synthesis?: ReportSynthesis | null
+	polis_results?: PolisReportResults | null
 	assembly: {
 		name: string
 		description: string
@@ -864,6 +1001,8 @@ export interface PolisState {
 	published_at: string | null
 	job: JobInfo | null
 	refused_seed_ids: string[]
+	results?: PolisResultsState
+	cycles?: PolisCycleListing
 }
 
 export interface SeedsListing {

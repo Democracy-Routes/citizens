@@ -33,9 +33,13 @@ __all__ = [
 ]
 
 
-def snapshot_final_report(session: Session, assembly: Assembly) -> dict:
+def snapshot_final_report(
+    session: Session, assembly: Assembly, polis_snapshot_id: str | None = None
+) -> dict:
     """Freeze the current report as the version participants will read."""
-    report = build_report(session, assembly, include_drafts=False)
+    report = build_report(
+        session, assembly, include_drafts=False, polis_snapshot_id=polis_snapshot_id
+    )
     assembly.final_report_json = json.dumps(report)
     assembly.final_report_at = utcnow()
     return report

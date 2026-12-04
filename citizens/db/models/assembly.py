@@ -3,11 +3,16 @@
 """Assembly-core entities (brief §45–§46)."""
 
 from datetime import datetime
+from typing import TYPE_CHECKING
 
 from sqlalchemy import Boolean, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from citizens.db.models.base import Base, TZDateTime, new_uuid, utcnow
+
+if TYPE_CHECKING:
+    from citizens.db.models.polis_cycles import PolisCycle
+    from citizens.db.models.polis_results import PolisResultSnapshot
 
 ASSEMBLY_STATUSES = ("DRAFT", "READY", "ACTIVE", "PROCESSING", "REVIEW", "COMPLETE")
 ROUND_STATUSES = ("NOT_STARTED", "ACTIVE", "ENDED", "PROCESSING", "READY_FOR_REVIEW")
@@ -55,6 +60,12 @@ class Assembly(Base):
     polis_report_url: Mapped[str | None] = mapped_column(String(500))
     polis_pushed_at: Mapped[datetime | None] = mapped_column(TZDateTime())
     polis_published_at: Mapped[datetime | None] = mapped_column(TZDateTime())
+    # the aggregate version chosen when an interim report was published; a
+    # later pull cannot change what phones read (closed reports use final_report_json)
+    polis_published_snapshot_id: Mapped[str | None] = mapped_column(String(36))
+    # active cycle for organizer work; published poll links stay pinned separately
+    active_polis_cycle_id: Mapped[str | None] = mapped_column(String(36))
+    polis_published_url: Mapped[str | None] = mapped_column(String(500))
     # how many statements the organizer asked the seeds generation for
     seeds_target: Mapped[int | None] = mapped_column(Integer)
     # the organizer declared the assembly finished: no new recordings, and the
@@ -122,6 +133,12 @@ class Assembly(Base):
     )
     invites: Mapped[list["RecorderInvite"]] = relationship(
         back_populates="assembly", cascade="all, delete-orphan"
+    )
+    polis_result_snapshots: Mapped[list["PolisResultSnapshot"]] = relationship(
+        back_populates="assembly", cascade="all, delete-orphan", order_by="PolisResultSnapshot.fetched_at"
+    )
+    polis_cycles: Mapped[list["PolisCycle"]] = relationship(
+        back_populates="assembly", cascade="all, delete-orphan", order_by="PolisCycle.created_at"
     )
 
 

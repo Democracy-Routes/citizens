@@ -3,7 +3,11 @@
 """PDF rendering: full report with findings and evidence (regression for the
 fpdf2 multi_cell cursor bug that only bit consecutive text blocks)."""
 
+from copy import deepcopy
+
+from citizens.services import report_pdf
 from citizens.services.report_pdf import render_pdf
+from tests.unit.test_polis_results import result_payload
 
 REPORT = {
     "assembly": {
@@ -79,6 +83,31 @@ def test_render_pdf_with_findings_and_unicode():
     pdf = render_pdf(REPORT)
     assert pdf.startswith(b"%PDF")
     assert len(pdf) > 2000
+
+
+def test_selected_polis_snapshot_is_printed_in_the_pdf(monkeypatch):
+    report = deepcopy(REPORT)
+    report["polis_results"] = {"result": result_payload()}
+    printed = []
+    original = report_pdf._ReportPDF.text_block
+
+    def capture(self, value, *args, **kwargs):
+        printed.append(value)
+        return original(self, value, *args, **kwargs)
+
+    monkeypatch.setattr(report_pdf._ReportPDF, "text_block", capture)
+    banners = []
+    original_banner = report_pdf._ReportPDF.section_banner
+    monkeypatch.setattr(
+        report_pdf._ReportPDF, "section_banner",
+        lambda self, title: banners.append(title) or original_banner(self, title),
+    )
+    pdf = render_pdf(report)
+    assert pdf.startswith(b"%PDF")
+    assert "Wider public vote (Polis)" in banners
+    assert any("9 people voted" in line for line in printed)
+    assert any("More cycle lanes." in line for line in printed)
+    assert any("Representative agreement: Later buses." in line for line in printed)
 
 
 def test_render_pdf_without_logo_matches_magic(tmp_path):

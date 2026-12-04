@@ -21,7 +21,7 @@ from sqlalchemy import select
 
 from citizens.db.models import AppJob, Assembly, Finding, Recording, Round, Table
 from citizens.db.session import session_scope
-from citizens.jobs import handlers
+from citizens.jobs import handlers, runner
 from citizens.jobs.handlers import maybe_enqueue_round_analysis
 from citizens.services import round_analysis
 from citizens.services.jobs import enqueue_job
@@ -309,7 +309,10 @@ def test_cancel_stops_queued_and_retrying_jobs_but_not_a_running_one(client, ana
     assert body["tables"][0]["recording"]["job"]["failure_reason"] == "CANCELLED"
 
 
-def test_recluster_waits_for_pending_tables_then_queues_exactly_once(client, analysis_configured):
+def test_recluster_waits_for_pending_tables_then_queues_exactly_once(
+    client, analysis_configured, monkeypatch
+):
+    monkeypatch.setattr(runner, "_claim_next_job", lambda: None)
     with session_scope() as session:
         ids = _seed(session)
         session.get(Recording, ids["recording"]).state = "TRANSCRIBING"

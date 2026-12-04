@@ -74,8 +74,8 @@ sh scripts/standalone-up.sh
 
 Set at least `APP_SECRET` and `CITIZENS_PUBLIC_URL`. Without them the app
 stops at startup and logs `missing_required_environment`. Set
-`CITIZENS_TRUSTED_PROXIES` too (see Troubleshooting). Every variable is
-explained in `.env.standalone.example`.
+`CITIZENS_TRUSTED_PROXIES` too (see Troubleshooting). The existing variables are
+explained in `.env.standalone.example`; OpenID Connect is configured as described below.
 
 The script builds the image, starts the container, waits for `/heartbeat` and
 prints the status. The first build takes a few minutes.
@@ -112,6 +112,54 @@ docker compose -f docker-compose.standalone.yml exec citizens \
 
 Links expire after 7 days (invitations) or 2 hours (resets). The same card
 sends a new link, changes roles, disables accounts and deletes them.
+
+### OpenID Connect (single sign-on)
+
+OIDC is optional and only changes standalone organizer sign-in. Nextcloud mode,
+table phones, password sign-in, invitations and password recovery are unchanged.
+
+Configure an OIDC client at the identity provider with the authorization-code
+flow and this exact redirect URI (replace the host with `CITIZENS_PUBLIC_URL`):
+
+```
+https://citizens.example.org/api/v1/auth/oidc/callback
+```
+
+Set `CITIZENS_OIDC_ISSUER` to the provider's exact issuer URL and
+`CITIZENS_OIDC_CLIENT_ID` to the client id. For a confidential client, also set
+`CITIZENS_OIDC_CLIENT_SECRET`. A public client can omit the secret; both kinds
+use PKCE with S256. The default scope is `openid`; set `CITIZENS_OIDC_SCOPES` to
+a space-separated list if the provider requires more, always retaining `openid`.
+
+By default the app reads
+`<CITIZENS_OIDC_ISSUER>/.well-known/openid-configuration`. The document's
+`issuer` must exactly match the configured issuer. Set
+`CITIZENS_OIDC_DISCOVERY_URL` only when the document lives elsewhere. If the
+provider has no discovery document, set all three of
+`CITIZENS_OIDC_AUTHORIZATION_ENDPOINT`, `CITIZENS_OIDC_TOKEN_ENDPOINT` and
+`CITIZENS_OIDC_JWKS_URI` instead. Do not combine explicit endpoints with a
+discovery URL. Provider URLs must use HTTPS, except loopback URLs in local
+development. The provider's JWT header must identify its signing key with `kid`.
+
+OIDC never creates an account and never links one from an email claim. An
+operator explicitly links an existing account to the immutable subject shown in
+the person's identity-provider profile:
+
+```
+docker compose -f docker-compose.standalone.yml exec citizens \
+  python -m citizens.standalone link-oidc --username anna --subject their-provider-subject
+```
+
+The configured issuer and that subject together identify the account. The same
+identity cannot be linked to two accounts. An unlinked or disabled identity is
+refused. The **Sign in with single sign-on** button then starts the flow. Sign-out
+ends the Citizens sessions, not the identity-provider session. If the provider is
+unavailable, administrators can still use password sign-in, `create-admin` and
+`set-password`.
+
+Startup logs `oidc_configuration_invalid` and disables only OIDC sign-in when
+the configuration is incomplete or unsafe. Provider and token details are not
+included in organizer-facing errors or logs.
 
 ## 5. What the phones open
 
@@ -194,5 +242,5 @@ the detail with `CITIZENS_LOG_LEVEL`.
 * Settings are kept in the app database, not in Nextcloud's app config.
 * There is no app store install and no AppAPI. You run the container yourself.
 * No Nextcloud notifications yet.
-* OpenID Connect sign-in is planned, not built.
+* Optional OpenID Connect sign-in is available for explicitly linked accounts.
 * Recording, transcription, analysis and reports work the same way.

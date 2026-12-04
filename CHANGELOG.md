@@ -82,6 +82,20 @@ absolute lifetime for recorder sessions.
   person reviewed them, and the voting link with its QR appears on the
   phones. If Polis refuses, the report stays published and the Seeds tab
   shows what happened.
+- **Polis results return as a unified, versioned report.** Refresh results on the Seeds or Report tab queues `PULL_POLIS`, validates
+  `citizens.polis-results/1`, and stores aggregate participation, votes, consensus and opinion groups (migration 0045), never
+  individual votes or participant identifiers. Unchanged refreshes reuse their snapshot. Report can select any ready version for
+  preview/Markdown/PDF; frozen and participant-visible reports change only through the explicit Update published version action.
+- **Repeated Polis ↔ Citizens cycles.** Migration 0046 backfills legacy conversations into `PolisCycle` and links statement sends and
+  result snapshots. Organizers can select the active cycle, start an empty conversation before an assembly, or attach an existing
+  owner-accessible Polis conversation. Same-name cycles use stable cycle ids and retry safely; wrong-owner attachments fail without
+  importing data. A read-only deterministic briefing preview can explicitly create one draft round from aggregate results, without
+  AI or overwrites. Only approved findings feed later statement cycles. Published poll links and frozen/published reports stay pinned.
+- **Optional consented participant links and cluster-based table assignment.** Migration 0047 stores participant-cycle links as random
+  xid hashes plus encrypted vault values, with 30-day expiry, consent/revocation metadata and cascade deletion. The new cluster pull
+  imports only xid/group assignments. Mixed/homogeneous previews include ungrouped roster participants and capacity warnings, and
+  apply explicitly only to empty, not-started rounds. Participants see their own table only. No global xid whitelist, vote history,
+  profile data or participant cluster display is added.
 - Polis statements are written faster and more reliably: the calls of each
   pass (ground, draft, critique) run side by side, four at a time, so a run
   over 27 findings takes the time of about five model calls instead of

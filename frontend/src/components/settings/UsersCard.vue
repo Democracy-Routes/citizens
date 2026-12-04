@@ -150,7 +150,7 @@ function when(iso: string | null): string {
 							{{
 								user.disabled
 									? t('organizer.settings.users.disabled')
-									: user.has_password
+									: user.has_password || user.oidc
 										? t('organizer.settings.users.active')
 										: t('organizer.settings.users.invited')
 							}}

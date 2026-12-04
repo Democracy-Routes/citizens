@@ -61,6 +61,17 @@ class Settings(BaseSettings):
     citizens_bootstrap_admin_password: str = ""
     # Standalone: how long a signed-in browser stays signed in.
     citizens_session_days: int = 14
+    # Standalone OpenID Connect. With no explicit endpoints, the issuer's
+    # discovery document supplies them. A client secret is optional for a
+    # public client; every flow uses PKCE either way.
+    citizens_oidc_issuer: str = ""
+    citizens_oidc_client_id: str = ""
+    citizens_oidc_client_secret: str = ""
+    citizens_oidc_discovery_url: str = ""
+    citizens_oidc_authorization_endpoint: str = ""
+    citizens_oidc_token_endpoint: str = ""
+    citizens_oidc_jwks_uri: str = ""
+    citizens_oidc_scopes: str = "openid"
 
     def is_standalone(self) -> bool:
         return self.citizens_mode.strip().lower() == "standalone"
@@ -97,6 +108,85 @@ class Settings(BaseSettings):
 
     def trusted_proxies(self) -> set[str]:
         return {p.strip() for p in self.citizens_trusted_proxies.split(",") if p.strip()}
+
+    def oidc_problems(self) -> list[str]:
+        """Configuration errors to log without exposing the client secret."""
+        if not self.is_standalone():
+            return []
+        values = (
+            self.citizens_oidc_issuer,
+            self.citizens_oidc_client_id,
+            self.citizens_oidc_client_secret,
+            self.citizens_oidc_discovery_url,
+            self.citizens_oidc_authorization_endpoint,
+            self.citizens_oidc_token_endpoint,
+            self.citizens_oidc_jwks_uri,
+        )
+        if not any(value.strip() for value in values):
+            return []
+        problems = []
+        if not self.citizens_oidc_issuer.strip():
+            problems.append("CITIZENS_OIDC_ISSUER is required")
+        elif len(self.citizens_oidc_issuer.strip()) > 300:
+            problems.append("CITIZENS_OIDC_ISSUER is too long")
+        if not self.citizens_oidc_client_id.strip():
+            problems.append("CITIZENS_OIDC_CLIENT_ID is required")
+        explicit = (
+            self.citizens_oidc_authorization_endpoint,
+            self.citizens_oidc_token_endpoint,
+            self.citizens_oidc_jwks_uri,
+        )
+        if any(value.strip() for value in explicit) and not all(value.strip() for value in explicit):
+            problems.append(
+                "CITIZENS_OIDC_AUTHORIZATION_ENDPOINT, CITIZENS_OIDC_TOKEN_ENDPOINT and "
+                "CITIZENS_OIDC_JWKS_URI must be set together"
+            )
+        if self.citizens_oidc_discovery_url.strip() and any(value.strip() for value in explicit):
+            problems.append("CITIZENS_OIDC_DISCOVERY_URL cannot be combined with explicit endpoints")
+        if "openid" not in self.citizens_oidc_scopes.split():
+            problems.append("CITIZENS_OIDC_SCOPES must include openid")
+        urls = {
+            "CITIZENS_OIDC_ISSUER": self.citizens_oidc_issuer,
+            "CITIZENS_OIDC_DISCOVERY_URL": self.citizens_oidc_discovery_url,
+            "CITIZENS_OIDC_AUTHORIZATION_ENDPOINT": self.citizens_oidc_authorization_endpoint,
+            "CITIZENS_OIDC_TOKEN_ENDPOINT": self.citizens_oidc_token_endpoint,
+            "CITIZENS_OIDC_JWKS_URI": self.citizens_oidc_jwks_uri,
+        }
+        for name, value in urls.items():
+            if value.strip() and not valid_oidc_url(value.strip()):
+                problems.append(f"{name} must be an HTTPS URL without credentials, query or fragment")
+        public = urlparse(self.citizens_public_url)
+        if (
+            public.scheme not in ("http", "https") or not public.hostname or public.query
+            or public.fragment or public.username or public.password
+        ):
+            problems.append("CITIZENS_PUBLIC_URL must be a plain HTTP(S) base URL for the OIDC callback")
+        return problems
+
+    def oidc_enabled(self) -> bool:
+        return any(
+            value.strip()
+            for value in (self.citizens_oidc_issuer, self.citizens_oidc_client_id)
+        ) and not self.oidc_problems() and self.is_standalone()
+
+
+def valid_oidc_url(value: str) -> bool:
+    if any(char.isspace() or char == "\\" for char in value):
+        return False
+    try:
+        parsed = urlparse(value)
+        _ = parsed.port
+    except ValueError:
+        return False
+    local_http = parsed.scheme == "http" and parsed.hostname in LOCAL_HOSTS
+    return bool(
+        (parsed.scheme == "https" or local_http)
+        and parsed.hostname
+        and not parsed.username
+        and not parsed.password
+        and not parsed.query
+        and not parsed.fragment
+    )
 
 
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "host.docker.internal"}

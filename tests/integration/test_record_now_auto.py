@@ -144,7 +144,8 @@ def world(client, tmp_path, monkeypatch):
             if push_status != 200:
                 return FakeResponse(push_status, {"error": "polis_err_auth_no_such_api_token"})
             return FakeResponse(200, {
-                "conversation_id": "conv1", "url": "https://polis.example.org/conv1",
+                "conversation_id": "conv1", "cycle_id": json.get("cycle_id"),
+                "url": "https://polis.example.org/conv1",
                 "created": True, "statements": {"added": len(json["statements"]), "results": []},
             })
 

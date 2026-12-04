@@ -4,22 +4,23 @@
 
 `GET /auth/config` is the one route the organizer page may call before
 anyone is signed in: it says which mode runs and how one signs in. In
-Nextcloud mode only `config` and `me` answer; the password routes 404 there
-because Nextcloud is the identity provider.
+Nextcloud mode only `config` and `me` answer; the standalone login routes 404
+there because Nextcloud is the identity provider.
 """
 
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from citizens.config import get_settings
 from citizens.db.models.accounts import AppUser
-from citizens.db.session import get_db
+from citizens.db.session import get_db, session_scope
 from citizens.logging_setup import get_logger
-from citizens.security import sessions
+from citizens.security import oidc, sessions
 from citizens.security.identity import CurrentUser
 from citizens.security.passwords import verify_password
 from citizens.security.rate_limit import SlidingWindowLimiter, client_ip
@@ -78,7 +79,7 @@ def auth_config():
     return {
         "mode": "standalone" if standalone else "nextcloud",
         "version": settings.app_version,
-        "login": {"password": standalone, "oidc": False},
+        "login": {"password": standalone, "oidc": settings.oidc_enabled()},
         "mail": mail.configured() if standalone else False,
         "languages": list(SUPPORTED_LANGUAGES),
     }
@@ -131,6 +132,67 @@ def login(data: LoginIn, request: Request, response: Response, session: DB):
     return {**accounts.public_user(account), "mode": "standalone"}
 
 
+def _oidc_failure(reason: str) -> RedirectResponse:
+    error = "unknown-account" if reason == "unknown_account" else "failed"
+    response = RedirectResponse(url=f"/?oidc_error={error}", status_code=303)
+    response.headers["Cache-Control"] = "no-store"
+    oidc.clear_transaction_cookie(response)
+    return response
+
+
+@router.get("/oidc/login")
+def oidc_login(
+    request: Request,
+    next_path: str = Query(default="/", alias="next", max_length=500),
+):
+    _standalone_only()
+    if not get_settings().oidc_enabled():
+        raise HTTPException(status_code=404, detail="OpenID Connect is not configured")
+    LOGIN_IP_LIMITER.check(client_ip(request))
+    try:
+        url, transaction = oidc.begin(next_path)
+    except oidc.OIDCError as exc:
+        log.warning("oidc_start_failed", reason=exc.reason)
+        raise HTTPException(status_code=503, detail="Single sign-on is not available") from None
+    response = RedirectResponse(url=url, status_code=302)
+    response.headers["Cache-Control"] = "no-store"
+    oidc.set_transaction_cookie(response, transaction)
+    return response
+
+
+@router.get("/oidc/callback")
+def oidc_callback(
+    request: Request,
+    code: str | None = Query(default=None, max_length=4096),
+    state: str | None = Query(default=None, max_length=256),
+    error: str | None = Query(default=None, max_length=100),
+):
+    _standalone_only()
+    if not get_settings().oidc_enabled():
+        raise HTTPException(status_code=404, detail="OpenID Connect is not configured")
+    try:
+        if error:
+            raise oidc.OIDCError("provider_refused")
+        identity, next_path = oidc.complete(
+            code or "", state or "", request.cookies.get(oidc.TRANSACTION_COOKIE)
+        )
+    except oidc.OIDCError as exc:
+        log.info("oidc_login_refused", reason=exc.reason)
+        return _oidc_failure(exc.reason)
+    with session_scope() as session:
+        account = accounts.authenticate_oidc(session, identity.issuer, identity.subject)
+        if account is not None:
+            record_audit_event(session, "login_oidc", "user", account.id, actor=account.id)
+    if account is None:
+        log.info("oidc_login_refused", reason="unknown_account")
+        return _oidc_failure("unknown_account")
+    response = RedirectResponse(url=next_path, status_code=303)
+    response.headers["Cache-Control"] = "no-store"
+    oidc.clear_transaction_cookie(response)
+    sessions.set_cookie(response, account.id, account.session_generation or 0)
+    return response
+
+
 @router.post("/logout", status_code=204)
 def logout(request: Request, response: Response, session: DB):
     _standalone_only()
@@ -147,6 +209,7 @@ def logout(request: Request, response: Response, session: DB):
     # the injected response carries the cookie header; returning a new one
     # would drop it
     sessions.clear_cookie(response)
+    oidc.clear_transaction_cookie(response)
     return None
 
 

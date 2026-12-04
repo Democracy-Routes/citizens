@@ -17,6 +17,8 @@ import type { AssemblyDetail, SeedsListing, StatementSeed } from '../types'
 import CzButton from './ui/CzButton.vue'
 import CzConfirm from './ui/CzConfirm.vue'
 import CzEmptyState from './ui/CzEmptyState.vue'
+import PolisResults from './PolisResults.vue'
+import PolisTableTools from './PolisTableTools.vue'
 import CzSkeleton from './ui/CzSkeleton.vue'
 import CzStatusPill from './ui/CzStatusPill.vue'
 import { toast } from './ui/toast'
@@ -39,6 +41,11 @@ const confirmPush = ref(false)
 const confirmPublish = ref(false)
 const confirmWithdraw = ref(false)
 const pushQueuedLocally = ref(false)
+const pullQueuedLocally = ref(false)
+const selectedCycleId = ref('')
+const attachConversationId = ref('')
+const briefing = ref('')
+const briefingCycleId = ref('')
 
 const seeds = computed(() => listing.value?.seeds ?? [])
 
@@ -74,6 +81,24 @@ const polisJobLive = computed(() => {
 	return pushQueuedLocally.value || state === 'QUEUED' || state === 'RUNNING' || state === 'RETRY'
 })
 const polisFailed = computed(() => (polis.value?.job?.state === 'FAILED' ? polis.value.job : null))
+const polisResult = computed(() => polis.value?.results?.latest?.result ?? null)
+const polisResultStatus = computed(() => polis.value?.results?.latest?.result?.calculation.status ?? null)
+const polisPullJob = computed(() => polis.value?.results?.job ?? null)
+const polisPullLive = computed(() => {
+	const state = polisPullJob.value?.state
+	return pullQueuedLocally.value || state === 'QUEUED' || state === 'RUNNING' || state === 'RETRY'
+})
+const canPull = computed(
+	() => polisConfigured.value && !!polis.value?.conversation_id && !polisPullLive.value && !busy.value,
+)
+const cycles = computed(() => polis.value?.cycles?.cycles ?? [])
+const activeCycle = computed(() => cycles.value.find((cycle) => cycle.id === polis.value?.cycles?.active_cycle_id) ?? null)
+watch(
+	() => polis.value?.cycles?.active_cycle_id,
+	(value) => { selectedCycleId.value = value ?? '' },
+	{ immediate: true },
+)
+const canBrief = computed(() => !!activeCycle.value && activeCycle.value.latest_status === 'ready')
 const refusedIds = computed(() => new Set(polis.value?.refused_seed_ids ?? []))
 const polisConfigured = computed(() => polis.value?.configured ?? false)
 const canPush = computed(
@@ -181,6 +206,12 @@ async function load(): Promise<void> {
 			// the push job has settled (done or failed)
 			pushQueuedLocally.value = false
 		}
+		const pullState = listing.value.polis?.results?.job?.state
+		if (pullState === 'QUEUED' || pullState === 'RUNNING' || pullState === 'RETRY') {
+			schedulePoll()
+		} else if (pullQueuedLocally.value && listing.value.polis?.results?.job) {
+			pullQueuedLocally.value = false
+		}
 	} catch (err) {
 		error.value = message(err)
 	}
@@ -251,6 +282,83 @@ async function pushToPolis(): Promise<void> {
 	} finally {
 		busy.value = false
 	}
+}
+
+async function refreshResults(): Promise<void> {
+	busy.value = true
+	try {
+		const result = await api.refreshPolisResults(props.assembly.id)
+		error.value = ''
+		if (result.queued) {
+			pullQueuedLocally.value = true
+			toast(t('organizer.results.polisResults.queued'))
+		}
+		await load()
+		if (pullQueuedLocally.value && !listing.value?.polis?.results?.job) schedulePoll()
+	} catch (err) {
+		error.value = message(err)
+	} finally {
+		busy.value = false
+	}
+}
+
+async function selectCycle(): Promise<void> {
+	if (!selectedCycleId.value) return
+	busy.value = true
+	try {
+		await api.selectPolisCycle(props.assembly.id, selectedCycleId.value)
+		briefing.value = ''
+		error.value = ''
+		await load()
+	} catch (err) { error.value = message(err) } finally { busy.value = false }
+}
+
+async function startCycle(): Promise<void> {
+	busy.value = true
+	try {
+		await api.startPolisCycle(props.assembly.id)
+		error.value = ''
+		toast(t('organizer.results.polisCycles.started'))
+		await load()
+	} catch (err) { error.value = message(err) } finally { busy.value = false }
+}
+
+async function attachCycle(): Promise<void> {
+	const conversationId = attachConversationId.value.trim()
+	if (!conversationId) return
+	busy.value = true
+	try {
+		await api.attachPolisCycle(props.assembly.id, conversationId)
+		attachConversationId.value = ''
+		error.value = ''
+		toast(t('organizer.results.polisCycles.attached'))
+		await load()
+	} catch (err) { error.value = message(err) } finally { busy.value = false }
+}
+
+async function previewBriefing(): Promise<void> {
+	const cycle = activeCycle.value
+	if (!cycle) return
+	busy.value = true
+	try {
+		const preview = await api.previewPolisBriefing(props.assembly.id, cycle.id)
+		briefing.value = preview.question
+		briefingCycleId.value = cycle.id
+		error.value = ''
+	} catch (err) { error.value = message(err) } finally { busy.value = false }
+}
+
+async function createBriefing(): Promise<void> {
+	if (!briefingCycleId.value) return
+	busy.value = true
+	try {
+		await api.createPolisBriefing(props.assembly.id, briefingCycleId.value)
+		briefing.value = ''
+		briefingCycleId.value = ''
+		error.value = ''
+		toast(t('organizer.results.polisCycles.briefingCreated'))
+		await load()
+	} catch (err) { error.value = message(err) } finally { busy.value = false }
 }
 
 async function approveAll(): Promise<void> {
@@ -676,6 +784,60 @@ async function download(extension: 'csv' | 'json'): Promise<void> {
 				<p v-if="polisFailed" class="cz-seed-warn" role="alert" style="margin: 8px 0 0; font-size: 0.8125rem" data-test="seeds-polis-failed">
 					{{ t('organizer.results.seeds.polis.failed', { detail: polisFailed.failure_detail || polisFailed.failure_reason || '' }) }}
 				</p>
+				<div v-if="polis?.conversation_id" style="margin-top: 14px; border-top: 1px solid var(--cz-border); padding-top: 12px">
+					<div class="cz-row cz-row--spread">
+						<h4 style="margin: 0">{{ t('organizer.results.polisResults.title') }}</h4>
+						<CzButton small :icon="mdiRefresh" :disabled="!canPull" data-test="polis-refresh" @click="refreshResults">
+							{{ polisPullLive ? t('organizer.results.polisResults.refreshingShort') : t('organizer.results.polisResults.refresh') }}
+						</CzButton>
+					</div>
+					<PolisResults
+						:result="polisResult"
+						:latest-status="polisResultStatus"
+						:job="polisPullJob" />
+				</div>
+				<div v-if="polisConfigured || cycles.length" style="margin-top: 14px; border-top: 1px solid var(--cz-border); padding-top: 12px" data-test="polis-cycles">
+					<h4>{{ t('organizer.results.polisCycles.title') }}</h4>
+					<label v-if="cycles.length" style="display: block; font-size: 0.8125rem">
+						{{ t('organizer.results.polisCycles.active') }}
+						<select v-model="selectedCycleId" :disabled="busy" data-test="polis-cycle-select" @change="selectCycle">
+							<option v-for="cycle in cycles" :key="cycle.id" :value="cycle.id">
+								{{ cycle.conversation_id || cycle.id }} · {{ t(`organizer.results.polisCycles.origin.${cycle.origin}`) }}
+							</option>
+						</select>
+					</label>
+					<p v-if="activeCycle" class="cz-muted" style="font-size: 0.8125rem" data-test="polis-cycle-provenance">
+						{{ t(`organizer.results.polisCycles.origin.${activeCycle.origin}`) }} ·
+						{{ t(`organizer.results.polisCycles.direction.${activeCycle.direction}`) }} ·
+						{{ t(`organizer.results.polisCycles.status.${activeCycle.status}`) }}
+					</p>
+					<PolisTableTools v-if="activeCycle" :key="activeCycle.id" :assembly="props.assembly" :cycle="activeCycle" />
+					<div class="cz-row" style="margin-top: 8px; flex-wrap: wrap">
+						<CzButton small :disabled="busy" data-test="polis-cycle-start" @click="startCycle">
+							{{ t('organizer.results.polisCycles.start') }}
+						</CzButton>
+						<input
+							v-model="attachConversationId"
+							:placeholder="t('organizer.results.polisCycles.attachPlaceholder')"
+							:aria-label="t('organizer.results.polisCycles.attachPlaceholder')"
+							style="flex: 1; min-width: 180px"
+							data-test="polis-cycle-attach-id" />
+						<CzButton small :disabled="busy || !attachConversationId.trim()" data-test="polis-cycle-attach" @click="attachCycle">
+							{{ t('organizer.results.polisCycles.attach') }}
+						</CzButton>
+					</div>
+					<div v-if="canBrief" style="margin-top: 10px">
+						<CzButton small variant="tertiary" :disabled="busy" data-test="polis-briefing-preview" @click="previewBriefing">
+							{{ t('organizer.results.polisCycles.previewBriefing') }}
+						</CzButton>
+					</div>
+					<div v-if="briefing" style="margin-top: 10px" data-test="polis-briefing">
+						<pre style="white-space: pre-wrap; font: inherit; font-size: 0.875rem">{{ briefing }}</pre>
+						<CzButton small variant="primary" :disabled="busy" data-test="polis-briefing-create" @click="createBriefing">
+							{{ t('organizer.results.polisCycles.createBriefing') }}
+						</CzButton>
+					</div>
+				</div>
 			</div>
 		</template>
 

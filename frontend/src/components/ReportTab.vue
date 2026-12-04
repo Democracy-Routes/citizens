@@ -24,6 +24,7 @@ import CzButton from './ui/CzButton.vue'
 import CzConfirm from './ui/CzConfirm.vue'
 import CzEmptyState from './ui/CzEmptyState.vue'
 import CzSkeleton from './ui/CzSkeleton.vue'
+import PolisResults from './PolisResults.vue'
 import { toast } from './ui/toast'
 
 const props = defineProps<{ assembly: AssemblyDetail }>()
@@ -46,8 +47,11 @@ const publishing = ref(false)
 const refreshing = ref(false)
 const downloading = ref<'' | 'md' | 'pdf'>('')
 const closing = ref(false)
+const selectedSnapshot = ref('')
+const pullingPolis = ref(false)
 
 const isFinal = computed(() => !!report.value?.is_final)
+const polisResults = computed(() => report.value?.polis_results ?? null)
 const progress = computed(() => report.value?.progress)
 
 function closedDate(): string {
@@ -92,7 +96,7 @@ async function togglePublish(): Promise<void> {
 			await api.unpublishReport(props.assembly.id)
 			toast(t('organizer.results.report.toast.unpublished'))
 		} else {
-			await api.publishReport(props.assembly.id)
+			await api.publishReport(props.assembly.id, selectedSnapshot.value || undefined)
 			toast(t('organizer.results.report.toast.published'))
 		}
 		await reload()
@@ -125,10 +129,24 @@ async function generateSynthesis(): Promise<void> {
 	}
 }
 
+async function refreshPolis(): Promise<void> {
+	pullingPolis.value = true
+	try {
+		const result = await api.refreshPolisResults(props.assembly.id)
+		if (result.queued) toast(t('organizer.results.polisResults.queued'))
+		await reload()
+		window.setTimeout(() => void reload(), 3000)
+	} catch (err) {
+		error.value = err instanceof Error ? err.message : String(err)
+	} finally {
+		pullingPolis.value = false
+	}
+}
+
 async function refreshFinal(): Promise<void> {
 	refreshing.value = true
 	try {
-		await api.refreshFinalReport(props.assembly.id)
+		await api.refreshFinalReport(props.assembly.id, selectedSnapshot.value || undefined)
 		toast(t('organizer.results.report.toast.refreshed'))
 		await reload()
 	} catch (err) {
@@ -171,7 +189,9 @@ function roundPosition(roundId: string): number | null {
 
 async function reload(): Promise<void> {
 	try {
-		report.value = await api.assemblyReport(props.assembly.id, includeDrafts.value)
+		report.value = await api.assemblyReport(
+			props.assembly.id, includeDrafts.value, selectedSnapshot.value || undefined,
+		)
 		error.value = ''
 	} catch (err) {
 		error.value = err instanceof Error ? err.message : String(err)
@@ -192,7 +212,10 @@ watch(includeDrafts, reload)
 /** Fetched rather than window.open'd: a popup blocker swallows the new tab
  * silently, and the organizer is left thinking the button is broken. */
 async function downloadReport(extension: 'md' | 'pdf'): Promise<void> {
-	const url = `${BASE}/api/v1/assemblies/${props.assembly.id}/report.${extension}?include_drafts=${includeDrafts.value}`
+	const snapshotQuery = selectedSnapshot.value
+		? `&polis_snapshot_id=${encodeURIComponent(selectedSnapshot.value)}`
+		: ''
+	const url = `${BASE}/api/v1/assemblies/${props.assembly.id}/report.${extension}?include_drafts=${includeDrafts.value}${snapshotQuery}`
 	downloading.value = extension
 	try {
 		await downloadFromApi(url)
@@ -284,6 +307,7 @@ const hasContent = () =>
 					variant="tertiary"
 					:icon="mdiRefresh"
 					:disabled="refreshing || closing"
+					data-test="report-refresh-final"
 					@click="refreshFinal">
 					{{ refreshing ? t('organizer.results.report.updating') : t('organizer.results.report.updatePublished') }}
 				</CzButton>
@@ -331,6 +355,34 @@ const hasContent = () =>
 					<li v-for="item in report.synthesis.carried_forward" :key="item">{{ item }}</li>
 				</ul>
 			</template>
+		</div>
+
+		<div v-if="report && polisResults" class="cz-card" style="margin-bottom: 16px" data-test="polis-report-card">
+			<div class="cz-row cz-row--spread">
+				<div style="flex: 1; min-width: 240px">
+					<h3>{{ t('organizer.results.polisResults.title') }}</h3>
+					<p class="cz-muted" style="margin: 4px 0 0; font-size: 0.8125rem">
+						{{ t('organizer.results.polisResults.selectionHint') }}
+					</p>
+				</div>
+				<CzButton small :icon="mdiRefresh" :disabled="pullingPolis" data-test="polis-refresh" @click="refreshPolis">
+					{{ t('organizer.results.polisResults.refresh') }}
+				</CzButton>
+			</div>
+			<label v-if="polisResults.available_snapshots.length" style="display: block; margin-top: 10px; font-size: 0.8125rem">
+				{{ t('organizer.results.polisResults.snapshot') }}
+				<select v-model="selectedSnapshot" data-test="polis-snapshot" @change="reload">
+					<option value="">{{ t('organizer.results.polisResults.latest') }}</option>
+					<option v-for="snapshot in polisResults.available_snapshots" :key="snapshot.id" :value="snapshot.id">
+						{{ new Date(snapshot.fetched_at).toLocaleString() }} · {{ t('organizer.results.polisResults.mathTick', { tick: snapshot.math_tick ?? '—' }) }}
+					</option>
+				</select>
+			</label>
+			<PolisResults
+				detailed
+				:result="polisResults.result"
+				:latest-status="polisResults.latest_status"
+				:job="polisResults.refresh_job" />
 		</div>
 
 		<div class="cz-row cz-row--spread" style="margin-bottom: 16px">

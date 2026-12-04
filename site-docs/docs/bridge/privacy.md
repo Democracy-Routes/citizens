@@ -16,8 +16,11 @@ This page shows what crosses from Citizens to Polis, what stays, and who is resp
 | Findings, evidence, transcript excerpts, the Why trail | No | The Why panel's excerpt is for the organizer only |
 | Audio, speaker labels, participant data, table numbers, Citizens ids | No | The file carries no such field |
 
-Nothing is sent back from Polis except the conversation id, the three links and the per-statement result. No vote, participant or
-cookie crosses in either direction.
+Polis first returns the conversation id, three links and per-statement `tid`. When an organizer refreshes results, Polis returns
+versioned aggregates only: participation and vote counts, statement totals, consensus, opinion-group sizes and group-level results.
+No individual vote, vote history, participant/user id or cookie is accepted or stored by Citizens. Only when an organizer or
+participant explicitly opts into personal linkage does the separate cluster endpoint return xid-to-group assignments; these are not
+part of the aggregate results endpoint.
 
 ## Two lines of defence
 
@@ -34,10 +37,13 @@ Neither rule can recognize a name written into a sentence. The organizer's revie
 
 ## Anonymous, open voting
 
-Polis voting is open to anyone with the link. Participants have no account and no name; a random cookie identifies a browser so that
-votes count once. Votes are never linked to a table or to a person in the assembly: Citizens sends no table or participant
-information, and Polis has nowhere to store it. The people in the room vote the same way as anyone else, by scanning a QR code.
-Participant codes (an external id per participant) are not supported; see [Roadmap](roadmap.md).
+Polis voting is open to anyone with the link. Participants need no account or name; a random cookie identifies a browser so votes
+count once. This remains the default. With explicit organizer/participant consent, Citizens can instead issue a cryptographically
+random personal voting xid. Only its SHA-256 hash and a Fernet-encrypted vault value are stored in Citizens; it expires after 30 days
+and is deleted with the participant, cycle or assembly. The xid is linked to the Polis opinion group, never to a name, email, vote
+history or table at Polis. A cluster-based table assignment is created in Citizens only by an explicit preview/apply action.
+Participants see their own table number, never a cluster. Revocation erases the stored credential and future mapping but cannot erase
+a vote already recorded anonymously by Polis. No global xid whitelist is enabled.
 
 Votes on statements about public issues can reveal political opinions (GDPR Art. 9). The Polis privacy notice tells
 participants what is recorded and states consent by voting after reading it.
@@ -54,9 +60,12 @@ information to participants: the statements derived from their discussion will b
 |---|---|
 | Audio, transcripts, findings, statement drafts and the Why trail | Citizens (its storage and database) |
 | The conversation id, three links, push time and per-statement `tid` | Citizens database, deleted with the assembly |
+| Aggregate Polis result snapshots (counts, consensus and opinion groups) | Citizens database, deduplicated by content within each cycle and deleted with the assembly; only an explicitly selected version is republished in a frozen report |
+| Cycle ids, conversation ids, direction/origin, status, links and timestamps | Citizens database, deleted with the assembly; participant/table relationships exist only through an explicit consented link or applied plan |
+| Consented xid hash, encrypted vault value, consent/expiry/revocation and current group | Citizens database (migration 0047); 30-day expiry and cascade deletion; no plaintext reusable code is stored |
 | API key (Polis side) | Polis database; revoked with `delete-apikey.sh` |
 | API key (Citizens side) | Citizens Settings, stored as sensitive configuration, never returned by any API or logged |
 | Conversation, statements, votes, participant cookies | Polis database, kept until the conversation is deleted by hand (the purge is off) |
 
-Deleting an assembly in Citizens deletes its seeds and the stored links; it does not delete the Polis conversation. Withdrawing
+Deleting an assembly in Citizens deletes its seeds, result snapshots and stored links; it does not delete the Polis conversation. Withdrawing
 the poll from the devices does not close it either. Close or delete it on Polis.

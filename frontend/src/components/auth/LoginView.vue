@@ -2,9 +2,9 @@
      SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
 /** Sign-in for the standalone mode, with the "forgot password" request. */
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { api, ApiError } from '../../api'
+import { api, ApiError, BASE } from '../../api'
 import { describeError } from '../../errors'
 import type { Account, AuthConfig } from '../../types'
 import CzButton from '../ui/CzButton.vue'
@@ -16,7 +16,18 @@ const { t } = useI18n()
 const username = ref('')
 const password = ref('')
 const busy = ref(false)
-const error = ref('')
+const oidcError = new URLSearchParams(location.search).get('oidc_error')
+const error = ref(
+	oidcError === 'unknown-account'
+		? t('organizer.shell.auth.oidcUnknownAccount')
+		: oidcError === 'failed'
+			? t('organizer.shell.auth.oidcFailed')
+			: '',
+)
+const oidcUrl = computed(() => {
+	const next = location.pathname + location.hash
+	return `${BASE}/api/v1/auth/oidc/login?next=${encodeURIComponent(next)}`
+})
 
 const forgot = ref(false)
 const email = ref('')
@@ -87,6 +98,14 @@ function backToLogin(): void {
 				:disabled="busy || !username || !password">
 				{{ busy ? t('organizer.shell.auth.signingIn') : t('organizer.shell.auth.signIn') }}
 			</button>
+			<a
+				v-if="props.config.login.oidc"
+				class="cz-btn cz-btn--wide"
+				style="margin-top: 10px"
+				data-test="oidc-login"
+				:href="oidcUrl">
+				{{ t('organizer.shell.auth.signInOidc') }}
+			</a>
 			<p style="margin-top: 14px">
 				<a href="#" data-test="login-forgot" @click.prevent="openForgot">{{ t('organizer.shell.auth.forgot') }}</a>
 			</p>

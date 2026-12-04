@@ -104,6 +104,45 @@ docker compose -f docker-compose.standalone.yml exec citizens \
 Links expire after 7 days (invitations) or 2 hours (resets). The same card sends a new
 link, changes roles, disables accounts and deletes them.
 
+### OpenID Connect (single sign-on)
+
+OIDC is optional and affects only standalone organizer sign-in. Password sign-in,
+invitations, password recovery, Nextcloud mode and table phones remain available as before.
+
+Create an authorization-code client at the identity provider. Register this exact redirect
+URI, replacing the host with your `CITIZENS_PUBLIC_URL`:
+
+```text
+https://citizens.example.org/api/v1/auth/oidc/callback
+```
+
+Set `CITIZENS_OIDC_ISSUER` to the exact issuer URL and `CITIZENS_OIDC_CLIENT_ID` to the
+client id. Set `CITIZENS_OIDC_CLIENT_SECRET` for a confidential client. A public client can
+omit it; both kinds use PKCE with S256. `CITIZENS_OIDC_SCOPES` defaults to `openid` and must
+always include that scope.
+
+The app discovers endpoints at
+`<CITIZENS_OIDC_ISSUER>/.well-known/openid-configuration` and requires the returned issuer
+to match exactly. `CITIZENS_OIDC_DISCOVERY_URL` can override the document location. Without
+discovery, set `CITIZENS_OIDC_AUTHORIZATION_ENDPOINT`, `CITIZENS_OIDC_TOKEN_ENDPOINT` and
+`CITIZENS_OIDC_JWKS_URI` together instead, and leave the discovery URL empty. Provider URLs
+must use HTTPS except for loopback addresses during local development. The provider's JWT
+header must name its signing key with `kid`.
+
+No account is created or linked automatically from an email claim. Link an existing account
+to the immutable subject in the person's identity-provider profile:
+
+```sh
+docker compose -f docker-compose.standalone.yml exec citizens \
+  python -m citizens.standalone link-oidc --username anna --subject their-provider-subject
+```
+
+The issuer and subject pair must be unique. Unlinked and disabled identities are refused.
+Sign-out ends Citizens sessions but not the identity-provider session. If OIDC is unavailable,
+password sign-in, `create-admin` and `set-password` still provide administrator access.
+Startup reports `oidc_configuration_invalid` and disables OIDC alone when its configuration
+is invalid.
+
 ## What the phones open
 
 The QR codes and the printed sheets point at `https://citizens.example.org/recorder.html`,
@@ -178,5 +217,6 @@ Files are in the volume under `logs/` (`citizens.jsonl`, 10 MB x 5). Change the 
 
 Organizers have accounts in the app, not Nextcloud users, and Settings are kept in the app
 database, not in Nextcloud's app config. There is no app store install and no AppAPI: you
-run the container yourself. There are no Nextcloud notifications, and OpenID Connect sign-in
-is not available. Recording, transcription, analysis and reports work the same way.
+run the container yourself. There are no Nextcloud notifications. OpenID Connect sign-in is
+available for explicitly linked accounts. Recording, transcription, analysis and reports work
+the same way.

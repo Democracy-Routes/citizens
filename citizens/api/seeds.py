@@ -26,6 +26,7 @@ DB = Annotated[Session, Depends(get_db, scope="function")]
 
 JOB_TYPE = "SEED_STATEMENTS"
 PUSH_JOB = "PUSH_POLIS"
+PULL_JOB = "PULL_POLIS"
 NOT_CONFIGURED = "AI analysis is not configured — add an analysis API key in Settings"
 
 
@@ -74,6 +75,13 @@ def _polis(session: Session, assembly, rows: list[StatementSeed]) -> dict:
             # the export numbering: exportable statements in listing order
             exportable = seeds_svc.exportable(rows)
             refused = [s.id for number, s in enumerate(exportable, start=1) if number in positions]
+    from citizens.services import polis_cycles as cycles_svc
+
+    cycle = cycles_svc.active(session, assembly)
+    results_job = (
+        job_failures.latest_job_failure(session, PULL_JOB, "cycle_id", cycle.id)
+        if cycle is not None else _job(session, assembly.id, PULL_JOB)
+    )
     return {
         "configured": provider_config.polis_ready_cached(),
         "conversation_id": assembly.polis_conversation_id,
@@ -84,6 +92,11 @@ def _polis(session: Session, assembly, rows: list[StatementSeed]) -> dict:
         "published_at": polis_svc.iso(assembly.polis_published_at),
         "job": job,
         "refused_seed_ids": refused,
+        "results": {
+            **polis_svc.results_state(session, assembly),
+            "job": results_job,
+        },
+        "cycles": cycles_svc.listing(session, assembly),
     }
 
 
@@ -247,6 +260,34 @@ def push_seeds(assembly_id: str, user: CurrentUser, session: DB):
     return {"queued": True}
 
 
+@router.post("/results/refresh", status_code=202)
+def refresh_polis_results(assembly_id: str, user: CurrentUser, session: DB):
+    """Queue an aggregate-results refresh; the job performs the HTTP request."""
+    assembly = get_owned_assembly(session, assembly_id, user)
+    if not provider_config.polis_ready_cached():
+        raise HTTPException(
+            status_code=409,
+            detail="Polis is not configured — add the instance URL and API key in Settings",
+        )
+    from citizens.services import polis_cycles as cycles_svc
+
+    if not assembly.polis_conversation_id:
+        raise HTTPException(status_code=409, detail="Send the statements to Polis first")
+    cycle = cycles_svc.active(session, assembly, create=True)
+    if has_live_job(session, PULL_JOB, "cycle_id", cycle.id) or has_live_job(
+        session, PULL_JOB, "assembly_id", assembly.id
+    ):
+        return {"queued": False}
+    enqueue_job(
+        session, PULL_JOB, {"assembly_id": assembly.id, "cycle_id": cycle.id}, max_attempts=3
+    )
+    record_audit_event(
+        session, "polis_results_refresh_requested", "assembly", assembly.id, actor=user,
+        data={"cycle_id": cycle.id},
+    )
+    return {"queued": True, "cycle_id": cycle.id}
+
+
 @router.post("/poll/publish")
 def publish_poll(assembly_id: str, user: CurrentUser, session: DB):
     """Put the Polis voting link on the table phones (and the participants'
@@ -255,6 +296,7 @@ def publish_poll(assembly_id: str, user: CurrentUser, session: DB):
     if not assembly.polis_url:
         raise HTTPException(status_code=409, detail="Send the statements to Polis first")
     assembly.polis_published_at = utcnow()
+    assembly.polis_published_url = assembly.polis_url
     record_audit_event(session, "polis_poll_published", "assembly", assembly.id, actor=user)
     return {"published_at": assembly.polis_published_at.isoformat()}
 
@@ -263,6 +305,7 @@ def publish_poll(assembly_id: str, user: CurrentUser, session: DB):
 def unpublish_poll(assembly_id: str, user: CurrentUser, session: DB):
     assembly = get_owned_assembly(session, assembly_id, user)
     assembly.polis_published_at = None
+    assembly.polis_published_url = None
     record_audit_event(session, "polis_poll_unpublished", "assembly", assembly.id, actor=user)
     return None
 

@@ -56,7 +56,8 @@ it is editable. A statement the critic scored 0 on any point carries a "Low scor
 so you can check it first. Statements you wrote by hand, or that older runs produced, have no trail.
 
 The excerpt in the Why panel is for you only. It never goes to Polis and is not part of any
-export.
+export. Refreshed Polis results contain aggregate counts, consensus and opinion groups only: no individual votes,
+participant identifiers or cookies are imported. Result snapshots are deleted with the assembly.
 
 ## What makes a good statement
 
@@ -112,6 +113,54 @@ statements get a **Refused by Polis** badge, and you edit them and send again.
 Without a configured instance the button is disabled, and you use the export files: paste the
 statements into the **seed comments** box of the Polis admin page, one per line (the CSV's second
 column), or send the file to the person who runs the instance.
+
+## Optional personal links and cluster-based tables
+
+Under the active conversation, **Optional participant links and table assignment** is secondary, advanced UI. A personal voting link
+is issued only after you tick that the participant explicitly consented; a participant with their own bearer can opt in directly too.
+The link contains a cryptographically random xid, expires after 30 days, and can be re-viewed through the encrypted vault. Citizens
+stores no plaintext reusable code. Revoking erases the stored credential and future mapping and reissue uses fresh randomness; it does
+not erase an anonymous vote already recorded by Polis. There is no global xid whitelist, and unlinked people can still vote.
+
+**Refresh group mappings** reads only each consented xid's opinion group (or ungrouped state). Unknown xids are ignored, repeated
+refreshes update the same link, and not-ready math leaves a previous good mapping intact. No votes, names, emails or cookies are
+imported. Participants never see a cluster.
+
+For a not-started session, choose **Mixed groups** or **Homogeneous groups**, a target table size, and **Preview tables**. Everyone
+on the roster is included: unlinked or unmapped participants form the ungrouped set, and capacity/empty-table warnings stay visible.
+The deterministic preview does not change the session. **Apply this preview** asks for confirmation and succeeds only if the session
+is still not started, has no recordings or assignments, and the mapping has not changed. Otherwise the server refuses rather than
+overwriting. Participants see only their own table number.
+
+## Repeat the conversation or start from Polis
+
+The seeds card can hold more than one Polis conversation for the same assembly. Choose the **active conversation** to see its
+origin, direction and status, refresh its results, or use it in a later report. **Start a new conversation** creates an empty,
+stable cycle before an assembly; **Attach existing** takes a Polis conversation id and checks through the results endpoint that the
+configured API key may read it. A wrong-owner or missing conversation fails without importing results. Retrying a start or send
+reuses the same cycle rather than creating a duplicate, even when another cycle has the same assembly name.
+
+For Polis-first work, **Preview a draft briefing** turns the latest ready aggregate result into question material without AI and
+without changing the assembly. **Create a draft session from this preview** adds one new, not-started session linked to the cycle;
+it never overwrites an existing session and a duplicate action is refused. A later statement cycle still uses only approved
+Citizens findings, reviewed as before.
+
+Changing cycles or fetching results never changes a frozen report, the published result version or the published voting link.
+Republish explicitly when you want participants to receive a different version.
+
+## Bring the aggregate results into the report
+
+Once a conversation exists, **Refresh results** on the Polis seeds card queues a background fetch.
+The same action is on the Report tab. Citizens validates and stores the participation and vote
+counts, statement results, consensus and opinion groups; no individual votes or participant
+identifiers are imported. If Polis says its calculation is not ready, the current counts appear and
+you can refresh again later.
+
+The panels show the latest fetched state. On Report, **Result version** chooses any ready snapshot
+for the preview and its Markdown, JSON and PDF downloads. Refreshing results never changes a frozen
+report or the version participants read. Choose a version and press **Update the published version**
+to republish it explicitly; closing a session takes the latest ready snapshot available then.
+Unchanged refreshes reuse their snapshot instead of filling the list with duplicates.
 
 ## Put the poll on the devices
 

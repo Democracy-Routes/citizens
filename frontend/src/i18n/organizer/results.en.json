@@ -252,6 +252,92 @@
 			"UPLOAD_INCOMPLETE": "Not all of the recording reached the server."
 		}
 	},
+	"polisTables": {
+		"advanced": "Optional participant links and table assignment",
+		"privacy": "Issue a personal voting link only with explicit consent. Participants without links can still vote and are treated as ungrouped.",
+		"refresh": "Refresh group mappings",
+		"notLinked": "No personal link",
+		"linkState": { "ISSUED": "Link issued", "REVOKED": "Link revoked", "EXPIRED": "Link expired" },
+		"group": "Opinion group {id}",
+		"ungrouped": "Ungrouped",
+		"consent": "The participant has explicitly consented to a personal voting link",
+		"issue": "Issue link",
+		"revoke": "Revoke link",
+		"linkIssued": "Voting link issued for {who}",
+		"linkRevoked": "Link revoked and its stored credential erased",
+		"refreshQueued": "Group mapping refresh queued",
+		"round": "Not-started session",
+		"mode": "Table assignment",
+		"mixed": "Mixed groups",
+		"homogeneous": "Homogeneous groups",
+		"tableSize": "Target table size",
+		"preview": "Preview tables",
+		"warning": {
+			"no_participants": "There are no participants to assign.",
+			"no_tables": "No tables were requested; everyone is unassigned.",
+			"capacity_exceeded": "The requested capacity cannot seat everyone.",
+			"empty_tables": "The preview retains surplus empty tables.",
+			"ungrouped_participants": "Participants without a group are balanced as their own group.",
+			"small_groups": "Some groups are too small to appear at every table.",
+			"uneven_tables": "Some tables are smaller because the count is indivisible.",
+			"mixed_clusters": "Some indivisible group remainders share a table in homogeneous mode."
+		},
+		"tableSummary": "Table {number}: {size} assigned, capacity {capacity}",
+		"counts": "{ungrouped} ungrouped · {unassigned} unassigned",
+		"apply": "Apply this preview",
+		"applyTitle": "Apply this table preview?",
+		"applyBody": "This writes the preview to a not-started session with no recordings or existing assignments. If either appeared meanwhile, the server refuses instead of overwriting them.",
+		"applied": "Assignments applied",
+		"revokeTitle": "Revoke this voting link?",
+		"revokeBody": "Revoke the link for {who} and erase its stored reusable credential. This removes future mapping, but does not erase an anonymous vote already made on Polis."
+	},
+	"polisCycles": {
+		"title": "Polis conversations and cycles",
+		"active": "Active conversation",
+		"origin": { "CITIZENS": "Started by Citizens", "POLIS": "Attached from Polis" },
+		"direction": {
+			"CITIZENS_TO_POLIS": "Citizens statements to Polis",
+			"POLIS_TO_CITIZENS": "Polis results to Citizens",
+			"BIDIRECTIONAL": "Repeated Citizens–Polis cycle"
+		},
+		"status": { "PLANNED": "Planned", "CHECKING": "Checking access", "ACTIVE": "Active", "FAILED": "Failed", "CLOSED": "Closed" },
+		"start": "Start a new conversation",
+		"started": "New Polis conversation queued",
+		"attach": "Attach existing",
+		"attached": "Attached conversation queued for an ownership check",
+		"attachPlaceholder": "Existing Polis conversation id",
+		"previewBriefing": "Preview a draft briefing",
+		"createBriefing": "Create a draft session from this preview",
+		"briefingCreated": "Draft briefing session created"
+	},
+	"polisResults": {
+		"title": "Polis results",
+		"refresh": "Refresh results",
+		"refreshingShort": "Refreshing…",
+		"refreshing": "Refreshing aggregate results from Polis…",
+		"queued": "Polis results refresh queued",
+		"failed": "Refreshing Polis results failed: {detail}",
+		"notReady": "Polis has participation counts, but its opinion-group calculation is not ready yet. Refresh again later.",
+		"empty": "No Polis results have been fetched yet.",
+		"generatedAt": "Calculated by Polis on {date}",
+		"participation": "{voters} voters · {participants} participants · {analysis} included in opinion groups",
+		"votes": "{total} votes: {agree} agree · {disagree} disagree · {pass} pass",
+		"consensus": {
+			"agree": "Consensus through agreement",
+			"disagree": "Consensus through disagreement"
+		},
+		"consensusCount": "({success} of {trials})",
+		"groups": "Opinion groups",
+		"group": "Group {number} · {size} participants",
+		"representative": {
+			"agree": "Representative agreement: {text} ({agree} agree, {disagree} disagree, {pass} pass)",
+			"disagree": "Representative disagreement: {text} ({agree} agree, {disagree} disagree, {pass} pass)"
+		},
+		"snapshot": "Result version",
+		"latest": "Latest ready result",
+		"mathTick": "calculation {tick}",
+		"selectionHint": "Choose the version for this preview and its downloads. A frozen or published report changes only when you press Update the published version."
+	},
 	"seeds": {
 		"title": "Polis seeds",
 		"lead": "Short statements written from the approved findings, for a Polis conversation. Review each one; only approved statements are exported.",

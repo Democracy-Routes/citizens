@@ -106,6 +106,33 @@ def authenticate(session: Session, username: str, password: str) -> AppUser | No
     return user
 
 
+def link_oidc(session: Session, user: AppUser, issuer: str, subject: str) -> None:
+    issuer = issuer.strip()
+    if not issuer or len(issuer) > 300 or not subject or len(subject) > 300:
+        raise AccountError("The OpenID Connect issuer or subject is empty or too long")
+    other = session.scalar(
+        select(AppUser).where(AppUser.oidc_issuer == issuer, AppUser.oidc_subject == subject)
+    )
+    if other is not None and other.id != user.id:
+        raise AccountError("That OpenID Connect identity is already linked to another account")
+    if user.oidc_issuer != issuer or user.oidc_subject != subject:
+        user.oidc_issuer = issuer
+        user.oidc_subject = subject
+        bump_sessions(user)
+        session.flush()
+        log.info("account_oidc_linked", user_id=user.id)
+
+
+def authenticate_oidc(session: Session, issuer: str, subject: str) -> AppUser | None:
+    matches = session.scalars(
+        select(AppUser).where(AppUser.oidc_issuer == issuer, AppUser.oidc_subject == subject).limit(2)
+    ).all()
+    if len(matches) != 1 or matches[0].disabled:
+        return None
+    matches[0].last_login_at = utcnow()
+    return matches[0]
+
+
 _DUMMY_HASH = hash_password("not-a-real-password-just-constant-time")
 
 

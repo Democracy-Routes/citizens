@@ -52,6 +52,9 @@ class StatementSeed(Base):
     # set by the push to Polis (services/polis.py): the conversation and the
     # statement's id (tid) there
     polis_conversation_id: Mapped[str | None] = mapped_column(String(120))
+    polis_cycle_id: Mapped[str | None] = mapped_column(
+        ForeignKey("polis_cycles.id", ondelete="SET NULL"), index=True
+    )
     polis_tid: Mapped[int | None] = mapped_column(Integer)
     # the pipeline's trail (0.9): the excerpt the statement rests on, the
     # segment it came from, and the critic's scores as JSON — shown to the

@@ -252,6 +252,92 @@
 			"UPLOAD_INCOMPLETE": "No toda la grabación llegó al servidor."
 		}
 	},
+	"polisTables": {
+		"advanced": "Enlaces opcionales de participantes y asignación de mesas",
+		"privacy": "Crea un enlace de voto personal solo con consentimiento explícito. Quienes no tengan enlace podrán votar igualmente y se considerarán sin grupo.",
+		"refresh": "Actualizar asignaciones de grupos",
+		"notLinked": "Sin enlace personal",
+		"linkState": { "ISSUED": "Enlace creado", "REVOKED": "Enlace revocado", "EXPIRED": "Enlace caducado" },
+		"group": "Grupo de opinión {id}",
+		"ungrouped": "Sin grupo",
+		"consent": "La persona ha consentido explícitamente un enlace de voto personal",
+		"issue": "Crear enlace",
+		"revoke": "Revocar enlace",
+		"linkIssued": "Enlace de voto creado para {who}",
+		"linkRevoked": "Enlace revocado y credencial reutilizable eliminada",
+		"refreshQueued": "Actualización de grupos en cola",
+		"round": "Sesión no iniciada",
+		"mode": "Asignación de mesas",
+		"mixed": "Grupos mixtos",
+		"homogeneous": "Grupos homogéneos",
+		"tableSize": "Tamaño previsto de mesa",
+		"preview": "Vista previa de mesas",
+		"warning": {
+			"no_participants": "No hay participantes que asignar.",
+			"no_tables": "No se pidieron mesas; nadie queda asignado.",
+			"capacity_exceeded": "La capacidad solicitada no basta para todas las personas.",
+			"empty_tables": "La vista previa conserva las mesas vacías sobrantes.",
+			"ungrouped_participants": "Las personas sin grupo se equilibran como un grupo propio.",
+			"small_groups": "Algunos grupos son demasiado pequeños para estar en todas las mesas.",
+			"uneven_tables": "Algunas mesas son más pequeñas porque el total no es divisible.",
+			"mixed_clusters": "Algunos restos indivisibles comparten mesa en el modo homogéneo."
+		},
+		"tableSummary": "Mesa {number}: {size} asignadas, capacidad {capacity}",
+		"counts": "{ungrouped} sin grupo · {unassigned} sin asignar",
+		"apply": "Aplicar esta vista previa",
+		"applyTitle": "¿Aplicar esta vista previa de mesas?",
+		"applyBody": "Escribe la vista previa en una sesión no iniciada sin grabaciones ni asignaciones. Si aparecen mientras tanto, el servidor lo rechaza sin sobrescribir.",
+		"applied": "Asignaciones aplicadas",
+		"revokeTitle": "¿Revocar este enlace de voto?",
+		"revokeBody": "Revoca el enlace de {who} y elimina la credencial reutilizable almacenada. No borra un voto anónimo ya emitido en Polis."
+	},
+	"polisCycles": {
+		"title": "Conversaciones y ciclos de Polis",
+		"active": "Conversación activa",
+		"origin": { "CITIZENS": "Iniciada por Citizens", "POLIS": "Vinculada desde Polis" },
+		"direction": {
+			"CITIZENS_TO_POLIS": "Afirmaciones de Citizens a Polis",
+			"POLIS_TO_CITIZENS": "Resultados de Polis a Citizens",
+			"BIDIRECTIONAL": "Ciclo repetido Citizens–Polis"
+		},
+		"status": { "PLANNED": "Planificada", "CHECKING": "Comprobando acceso", "ACTIVE": "Activa", "FAILED": "Fallida", "CLOSED": "Cerrada" },
+		"start": "Iniciar una conversación",
+		"started": "Nueva conversación de Polis en cola",
+		"attach": "Vincular existente",
+		"attached": "Conversación vinculada en cola para comprobar la propiedad",
+		"attachPlaceholder": "Id de la conversación de Polis existente",
+		"previewBriefing": "Vista previa de un briefing en borrador",
+		"createBriefing": "Crear una sesión en borrador desde esta vista previa",
+		"briefingCreated": "Sesión de briefing en borrador creada"
+	},
+	"polisResults": {
+		"title": "Resultados de Polis",
+		"refresh": "Actualizar resultados",
+		"refreshingShort": "Actualizando…",
+		"refreshing": "Actualizando los resultados agregados desde Polis…",
+		"queued": "Actualización de resultados de Polis en cola",
+		"failed": "No se pudieron actualizar los resultados de Polis: {detail}",
+		"notReady": "Polis tiene los recuentos de participación, pero el cálculo de los grupos de opinión aún no está listo. Actualiza más tarde.",
+		"empty": "Todavía no se han obtenido resultados de Polis.",
+		"generatedAt": "Calculado por Polis el {date}",
+		"participation": "{voters} votantes · {participants} participantes · {analysis} incluidas en los grupos de opinión",
+		"votes": "{total} votos: {agree} a favor · {disagree} en contra · {pass} sin opinión",
+		"consensus": {
+			"agree": "Consenso mediante acuerdo",
+			"disagree": "Consenso mediante desacuerdo"
+		},
+		"consensusCount": "({success} de {trials})",
+		"groups": "Grupos de opinión",
+		"group": "Grupo {number} · {size} participantes",
+		"representative": {
+			"agree": "Acuerdo representativo: {text} ({agree} a favor, {disagree} en contra, {pass} sin opinión)",
+			"disagree": "Desacuerdo representativo: {text} ({agree} a favor, {disagree} en contra, {pass} sin opinión)"
+		},
+		"snapshot": "Versión del resultado",
+		"latest": "Último resultado listo",
+		"mathTick": "cálculo {tick}",
+		"selectionHint": "Elige la versión de esta vista previa y sus descargas. Un informe congelado o publicado solo cambia al pulsar Actualizar la versión publicada."
+	},
 	"seeds": {
 		"title": "Semillas de Polis",
 		"lead": "Afirmaciones breves escritas a partir de los resultados aprobados, para una conversación de Polis. Revisa cada una: solo las aprobadas se exportan.",

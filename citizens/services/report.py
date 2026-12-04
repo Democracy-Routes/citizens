@@ -396,7 +396,13 @@ def _has_live_transcript(session: Session, assembly: Assembly) -> bool:
     )
 
 
-def build_report(session: Session, assembly: Assembly, include_drafts: bool = False) -> dict:
+def build_report(
+    session: Session,
+    assembly: Assembly,
+    include_drafts: bool = False,
+    polis_snapshot_id: str | None = None,
+    include_polis_results: bool = True,
+) -> dict:
     participant_count = session.execute(
         select(func.count()).select_from(Participant).where(Participant.assembly_id == assembly.id)
     ).scalar_one()
@@ -556,6 +562,11 @@ def build_report(session: Session, assembly: Assembly, include_drafts: bool = Fa
             }
         )
 
+    from citizens.services import polis as polis_svc
+
+    polis_results = polis_svc.report_results(
+        session, assembly, snapshot_id=polis_snapshot_id
+    ) if include_polis_results else None
     return {
         "assembly": {
             "name": assembly.name,
@@ -579,6 +590,8 @@ def build_report(session: Session, assembly: Assembly, include_drafts: bool = Fa
         ),
         # how the discussion developed across sessions (0.7), when produced
         "synthesis": _synthesis_payload(assembly),
+        # the organizer's selected aggregate Polis version, never a live fetch
+        "polis_results": polis_results,
         # built by accumulation rather than a ternary: there are three notes
         # now, and "(A + B) if cond else A" does not extend to a third
         "methodology_note": _methodology_note(
@@ -617,6 +630,71 @@ def mentioned_at_tables(language: str | None, count: int) -> str:
     way English does carry a separate wording for one table."""
     key = "mentioned_at_one_table" if count == 1 else "mentioned_at_tables"
     return text(language, key, count=count)
+
+
+def _markdown_polis(state: dict | None, language: str | None) -> list[str]:
+    result = (state or {}).get("result")
+    if not result:
+        return []
+    participation = result["participation"]
+    votes = result["votes"]
+    lines = [
+        f"## {text(language, 'polis_heading')}",
+        "",
+        text(
+            language, "polis_generated",
+            date=result["generated_at"], tick=result["calculation"].get("math_tick"),
+        ),
+        "",
+        "- " + text(
+            language, "polis_participation",
+            voters=participation["voters"], participants=participation["participants"],
+            analysis=participation["voters_in_analysis"],
+        ),
+        "- " + text(
+            language, "polis_votes", total=votes["total"], agree=votes["agree"],
+            disagree=votes["disagree"], **{"pass": votes["pass"]},
+        ),
+        "",
+    ]
+    for direction in ("agree", "disagree"):
+        entries = result["consensus"][direction]
+        if not entries:
+            continue
+        lines += [f"### {text(language, f'polis_consensus_{direction}')}", ""]
+        lines += [
+            "- " + text(
+                language, "polis_consensus_statement", text=entry["text"],
+                success=entry["n_success"], trials=entry["n_trials"],
+            )
+            for entry in entries
+        ]
+        lines.append("")
+    groups = [group for group in result["groups"] if any(
+        statement["representative"] for statement in group["statements"]
+    )]
+    if groups:
+        lines += [f"### {text(language, 'polis_groups')}", ""]
+    statements = {statement["tid"]: statement["text"] for statement in result["statements"]}
+    for group in groups:
+        lines += [
+            f"**{text(language, 'polis_group', number=group['id'] + 1, size=group['size'])}**",
+            "",
+        ]
+        for statement in group["statements"]:
+            representative = statement["representative"]
+            if representative is None:
+                continue
+            direction = representative["direction"]
+            lines += [
+                "- " + text(
+                    language, f"polis_representative_{direction}", text=statements[statement["tid"]],
+                    agree=statement["agree"], disagree=statement["disagree"],
+                    **{"pass": statement["pass"]},
+                ),
+                "",
+            ]
+    return lines
 
 
 def render_markdown(report: dict) -> str:
@@ -719,6 +797,7 @@ def render_markdown(report: dict) -> str:
             )
         ):
             lines += [no_findings, ""]
+    lines += _markdown_polis(report.get("polis_results"), language)
     lines += ["---", "", f"_{report['methodology_note']}_", "", f"_{POWERED_BY}_", ""]
     return "\n".join(lines)
 

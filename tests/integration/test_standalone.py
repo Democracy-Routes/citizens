@@ -271,8 +271,11 @@ def test_every_organizer_route_requires_a_sign_in(app):
         return any(depends_on_user(sub) for sub in dependant.dependencies)
 
     public_prefixes = ("/api/v1/public/", "/recorder", "/js/", "/css/", "/img/", "/l10n/")
-    exempt = {"/api/v1/health", "/api/v1/auth/config", "/api/v1/auth/login", "/api/v1/auth/logout",
-              "/api/v1/auth/reset", "/api/v1/auth/set-password", "/heartbeat", "/", "/index.html"}
+    exempt = {
+        "/api/v1/health", "/api/v1/auth/config", "/api/v1/auth/login", "/api/v1/auth/logout",
+        "/api/v1/auth/oidc/login", "/api/v1/auth/oidc/callback", "/api/v1/auth/reset",
+        "/api/v1/auth/set-password", "/heartbeat", "/", "/index.html",
+    }
     unguarded = []
     for route in app.app.routes:
         if not isinstance(route, APIRoute):
@@ -298,6 +301,8 @@ def test_nextcloud_mode_is_untouched(settings_env):
         assert client.get("/api/v1/auth/config").json()["mode"] == "nextcloud"
         assert client.get("/api/v1/auth/me").json() == {"id": "tester", "mode": "nextcloud"}
         assert client.post("/api/v1/auth/login", json={"username": "a", "password": "b"}).status_code == 404
+        assert client.get("/api/v1/auth/oidc/login").status_code == 404
+        assert client.get("/api/v1/auth/oidc/callback").status_code == 404
         assert client.get("/api/v1/admin/users").status_code == 404
         assert client.get("/").status_code == 404
     assert not mail.configured()

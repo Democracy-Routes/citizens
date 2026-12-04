@@ -1,23 +1,6 @@
 # Roadmap and open questions
 
-This page lists what the bridge does not do yet, so that you do not plan around it. Nothing on this page is built.
-
-## Results back into Citizens
-
-The bridge is one way. Polis results do not reach Citizens: an organizer reads the Polis report in the browser. The plan is a route
-on the Polis side, `GET /api/v3/citizens/results/{conversation_id}`, that returns the results of an assembly's conversation in a
-documented JSON, and a `PULL_POLIS` job on the Citizens side that fetches it. The Polis results would then go into the Citizens PDF
-as one unified report. There will be no Polis-side PDF.
-
-The results should contain the consensus statements, the group-informed statements and the participation counts. The format and
-timing are open, and so is the result-import format Citizens will accept. The route name is a plan, not a contract.
-
-Polis holds no table information and votes are never linked to a table, so a per-table breakdown of Polis results is not possible.
-
-## Participant codes
-
-Voting is open to anyone with the link. The upstream API accepts an `xid` on a comment, but no feature of this fork uses it, and
-participant codes (the `xid` whitelist) are not supported.
+This page lists what the bridge does not do yet, so that you do not plan around it. Settled items at the end are already built.
 
 ## Open questions
 
@@ -36,3 +19,14 @@ participant codes (the `xid` whitelist) are not supported.
 
 The Polis statement length limit is 140 characters as a target and 400 as the hard limit. Citizens pushes directly, with the import
 call.
+
+Aggregate results return through `citizens.polis-results/1` and the organizer-triggered `PULL_POLIS` job. Deduplicated versions can
+be selected for the unified text/PDF report; frozen/public reports change only through explicit republication. Polis holds no table
+information and votes are never linked to a table, so no per-table Polis breakdown is possible.
+
+Repeated conversations are supported as stable `cycle_id` cycles: Citizens-first statement pushes, Polis-first attachment, empty
+pre-assembly starts, result refreshes and deterministic draft briefing rounds. Briefings use no AI.
+
+Optional consented xid links and cluster-based table assignment are built (migration 0047), without a global whitelist. Mixed and
+homogeneous previews include ungrouped participants and apply only to empty, not-started rounds. No vote history or participant-cluster
+mapping is shown to participants.

@@ -22,6 +22,9 @@ from citizens.db.models.findings import Finding, FindingEvidence
 from citizens.db.models.help import HelpRequest
 from citizens.db.models.jobs import AppJob
 from citizens.db.models.messages import SessionMessage
+from citizens.db.models.polis_cycles import PolisCycle
+from citizens.db.models.polis_participants import PolisParticipantLink, PolisTablePlan
+from citizens.db.models.polis_results import PolisResultSnapshot
 from citizens.db.models.recording import AudioChunk, RecorderSession, Recording
 from citizens.db.models.seeds import StatementSeed
 from citizens.db.models.transcript import Transcript, TranscriptSegment, TranscriptWord
@@ -49,6 +52,10 @@ __all__ = [
     "Recording",
     "AudioChunk",
     "AppJob",
+    "PolisResultSnapshot",
+    "PolisCycle",
+    "PolisParticipantLink",
+    "PolisTablePlan",
     "SessionMessage",
     "HelpRequest",
     "ConsentNotice",

@@ -41,6 +41,14 @@ From `.env.standalone.example`. Copy it to `.env.standalone`; the file holds sec
 | `CITIZENS_MAIL_FROM` | empty | Sender of invitation and reset mails |
 | `CITIZENS_BOOTSTRAP_ADMIN_USER`, `CITIZENS_BOOTSTRAP_ADMIN_PASSWORD` | empty | First administrator, used once while no account exists. Remove after the first start |
 | `CITIZENS_SESSION_DAYS` | `14` | How many days a browser stays signed in |
+| `CITIZENS_OIDC_ISSUER` | empty | Exact OIDC issuer URL. Required with `CITIZENS_OIDC_CLIENT_ID` to enable single sign-on |
+| `CITIZENS_OIDC_CLIENT_ID` | empty | OIDC authorization-code client id |
+| `CITIZENS_OIDC_CLIENT_SECRET` | empty | Confidential client's secret. Omit for a public client; both use PKCE |
+| `CITIZENS_OIDC_DISCOVERY_URL` | issuer + `/.well-known/openid-configuration` | Optional discovery document override; cannot be combined with explicit endpoints |
+| `CITIZENS_OIDC_AUTHORIZATION_ENDPOINT` | empty | Explicit authorization endpoint; set together with the token endpoint and JWKS URI when not using discovery |
+| `CITIZENS_OIDC_TOKEN_ENDPOINT` | empty | Explicit token endpoint |
+| `CITIZENS_OIDC_JWKS_URI` | empty | Explicit JSON Web Key Set URL used to verify ID-token signatures |
+| `CITIZENS_OIDC_SCOPES` | `openid` | Space-separated OIDC scopes; must include `openid` |
 | `CITIZENS_PORT` | `23000` | Host port (read by `docker-compose.standalone.yml` and `standalone-up.sh`) |
 
 The built-in Vosk engine needs no variable: switch it on in Settings. Give the container more memory for large models (`mem_limit` in the Compose file).
@@ -60,6 +68,7 @@ The built-in Vosk engine needs no variable: switch it on in Settings. Give the c
 ```sh
 docker compose -f docker-compose.standalone.yml exec citizens python -m citizens.standalone create-admin --username anna --email anna@example.org
 docker compose -f docker-compose.standalone.yml exec citizens python -m citizens.standalone set-password --username anna
+docker compose -f docker-compose.standalone.yml exec citizens python -m citizens.standalone link-oidc --username anna --subject their-provider-subject
 docker compose -f docker-compose.standalone.yml exec citizens python -m citizens.standalone list-users
 ```
 

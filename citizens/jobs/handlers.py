@@ -540,19 +540,27 @@ def handle_seed_statements(session: Session, payload: dict) -> None:
 
 
 def handle_push_polis(session: Session, payload: dict) -> None:
-    """The approved statements to the configured Polis instance
-    (services/polis.py). Same discipline as the seeds: commit, then the
-    config read and the network call."""
+    """Push a cycle's statements, or start its empty conversation, after commit."""
     from citizens.services import polis as polis_svc
+    from citizens.services import polis_cycles as cycles_svc
 
     assembly = session.get(Assembly, payload["assembly_id"])
     if assembly is None:
         raise PermanentJobError(f"Assembly {payload['assembly_id']} no longer exists")
+    cycle = cycles_svc.get(session, assembly, payload["cycle_id"]) if payload.get("cycle_id") else None
+    if payload.get("cycle_id") and cycle is None:
+        raise PermanentJobError("Polis cycle no longer exists")
+    if cycle is None:
+        cycle = cycles_svc.active(session, assembly, create=True)
     session.commit()
     store = provider_config.default_store()
     try:
-        polis_svc.push(session, store, assembly)
+        polis_svc.push(
+            session, store, assembly, cycle, allow_empty=bool(payload.get("start_only"))
+        )
     except polis_svc.PolisError as exc:
+        if exc.permanent:
+            cycle.status = "FAILED"
         log.error("polis_push_failed", assembly_id=assembly.id, permanent=exc.permanent, status=exc.status)
         if exc.permanent:
             raise PermanentJobError(str(exc)) from exc
@@ -561,10 +569,61 @@ def handle_push_polis(session: Session, payload: dict) -> None:
         # the voting link goes onto the phones with the report
         if assembly.polis_published_at is None:
             assembly.polis_published_at = utcnow()
+            assembly.polis_published_url = assembly.polis_url
         record_audit_event(
             session, "polis_poll_published", "assembly", assembly.id,
             actor="system", data={"automatic": True},
         )
+
+
+def handle_pull_polis(session: Session, payload: dict) -> None:
+    """Refresh one cycle's aggregates without holding the writer slot over HTTP."""
+    from citizens.services import polis as polis_svc
+    from citizens.services import polis_cycles as cycles_svc
+
+    assembly = session.get(Assembly, payload["assembly_id"])
+    if assembly is None:
+        raise PermanentJobError(f"Assembly {payload['assembly_id']} no longer exists")
+    cycle = cycles_svc.for_result(session, assembly, payload.get("cycle_id"))
+    if payload.get("cycle_id") and cycle is None:
+        raise PermanentJobError("Polis cycle no longer exists")
+    session.commit()
+    store = provider_config.default_store()
+    try:
+        polis_svc.pull(session, store, assembly, cycle)
+    except polis_svc.PolisError as exc:
+        if cycle is not None and exc.permanent:
+            cycle.status = "FAILED"
+        log.error("polis_pull_failed", assembly_id=assembly.id, permanent=exc.permanent, status=exc.status)
+        if exc.permanent:
+            raise PermanentJobError(str(exc)) from exc
+        raise
+
+
+def handle_pull_polis_clusters(session: Session, payload: dict) -> None:
+    """Refresh consented xid/group links after releasing the writer slot."""
+    from citizens.services import polis as polis_svc
+    from citizens.services import polis_participants as participants_svc
+
+    assembly = session.get(Assembly, payload["assembly_id"])
+    if assembly is None:
+        raise PermanentJobError(f"Assembly {payload['assembly_id']} no longer exists")
+    from citizens.services import polis_cycles as cycles_svc
+
+    cycle = cycles_svc.for_result(session, assembly, payload.get("cycle_id"))
+    if cycle is None:
+        raise PermanentJobError("Polis cycle no longer exists")
+    session.commit()
+    store = provider_config.default_store()
+    try:
+        participants_svc.refresh_mappings(session, store, assembly, cycle)
+    except polis_svc.PolisError as exc:
+        if exc.permanent:
+            cycle.status = "FAILED"
+        log.error("polis_cluster_pull_failed", assembly_id=assembly.id, permanent=exc.permanent)
+        if exc.permanent:
+            raise PermanentJobError(str(exc)) from exc
+        raise
 
 
 HANDLERS = {
@@ -584,4 +643,6 @@ HANDLERS = {
     "ANALYZE_ASSEMBLY": handle_analyze_assembly,
     "SEED_STATEMENTS": handle_seed_statements,
     "PUSH_POLIS": handle_push_polis,
+    "PULL_POLIS": handle_pull_polis,
+    "PULL_POLIS_CLUSTERS": handle_pull_polis_clusters,
 }

@@ -377,7 +377,7 @@ def test_push_sends_the_approved_statements_and_keeps_the_links(client, monkeypa
     assert "Settings" in client.post(f"{url}/push").json()["detail"]
     store = _store_of(monkeypatch)
     calls = _polis_ready(monkeypatch, store, lambda body: (200, {
-        "conversation_id": "3hjm3feewj",
+        "conversation_id": "3hjm3feewj", "cycle_id": body.get("cycle_id"),
         "url": "https://polis.example.org/3hjm3feewj",
         "moderation_url": "https://polis.example.org/m/3hjm3feewj",
         "report_url": "https://polis.example.org/report/r1",

@@ -4,6 +4,7 @@
 
     python -m citizens.standalone create-admin --username anna [--email a@b.c]
     python -m citizens.standalone set-password --username anna
+    python -m citizens.standalone link-oidc --username anna --subject idp-user-id
     python -m citizens.standalone list-users
 
 The password is asked for on the terminal, or read from the CITIZENS_PASSWORD
@@ -83,13 +84,32 @@ def set_password(args: argparse.Namespace) -> int:
     return 0
 
 
+def link_oidc(args: argparse.Namespace) -> int:
+    problems = get_settings().oidc_problems()
+    if problems:
+        sys.exit("OpenID Connect configuration is invalid: " + "; ".join(problems))
+    with session_scope() as session:
+        user = session.scalar(
+            select(AppUser).where(AppUser.username == accounts.normalize_username(args.username))
+        )
+        if user is None:
+            sys.exit("No such account")
+        try:
+            accounts.link_oidc(session, user, get_settings().citizens_oidc_issuer, args.subject)
+        except accounts.AccountError as exc:
+            sys.exit(str(exc))
+        print(f"OpenID Connect identity linked to {user.username}")
+    return 0
+
+
 def list_users(_args: argparse.Namespace) -> int:
     with session_scope() as session:
         rows = session.scalars(select(AppUser).order_by(AppUser.username)).all()
         for user in rows:
             state = "disabled" if user.disabled else "active"
             password = "password" if user.password_hash else "no password"
-            print(f"{user.username:30} {user.role:10} {state:9} {password:12} {user.email or ''}")
+            oidc = "oidc" if user.oidc_subject else ""
+            print(f"{user.username:30} {user.role:10} {state:9} {password:12} {oidc:5} {user.email or ''}")
         if not rows:
             print("No accounts yet")
     return 0
@@ -109,6 +129,11 @@ def main(argv: list[str] | None = None) -> int:
     password = sub.add_parser("set-password", help="set an account's password")
     password.add_argument("--username", required=True)
     password.set_defaults(run=set_password)
+
+    oidc = sub.add_parser("link-oidc", help="link an account to its identity-provider subject")
+    oidc.add_argument("--username", required=True)
+    oidc.add_argument("--subject", required=True)
+    oidc.set_defaults(run=link_oidc)
 
     listing = sub.add_parser("list-users", help="list the accounts")
     listing.set_defaults(run=list_users)

@@ -123,6 +123,52 @@ remain the way: paste the statements into the **seed comments** box of the
 Polis admin page, one per line (the CSV's second column), or send the file to
 the person who runs the instance.
 
+## Optional personal voting links and table assignment
+
+The active cycle's advanced section issues a personal link only after explicit
+organizer or participant consent. Random xids expire after 30 days; Citizens
+stores a hash and the existing encrypted vault value, never a plaintext
+reusable code. Revocation erases the vault value and future mapping, and
+reissue uses fresh randomness. It cannot erase a vote already recorded
+anonymously by Polis. No global xid whitelist blocks other voters.
+
+Refresh reads only xid-to-opinion-group assignments, ignores unknown xids and
+preserves good mappings during not-ready math. Mixed or homogeneous table
+previews include every roster participant, with unlinked/unmapped people
+ungrouped, and show capacity warnings. Applying requires confirmation and a
+not-started round with no recordings or assignments; stale plans are refused.
+Participants see only their own table number, never a cluster.
+
+## Repeating the Polis cycle
+
+An assembly can have multiple conversations. On the seeds card, select the
+active one to inspect its origin, direction and status. **Start a new
+conversation** creates an empty cycle before an assembly; **Attach existing**
+takes a Polis conversation id and verifies access by pulling its aggregate
+results. Wrong-owner conversations fail without importing data. Stable cycle
+ids make retries safe and keep same-name cycles separate.
+
+**Preview a draft briefing** turns the latest ready result into question
+material without AI or any write. The separate create action adds one new
+not-started session linked to the cycle; it never overwrites an existing
+session and refuses duplicates. Later statement generation still uses only
+approved Citizens findings. Changing cycles or pulling results never mutates
+frozen reports, published result versions or published voting links.
+
+## Bringing aggregate results back
+
+Once a conversation exists, **Refresh results** on the seeds card or Report tab
+queues a background fetch. Participation, vote counts, consensus and opinion
+groups appear after it finishes; a not-ready calculation can be refreshed later.
+Only aggregate results are validated and stored, never individual votes or
+participant identifiers.
+
+Report's **Result version** selects a ready snapshot for the preview and its
+Markdown, JSON and PDF downloads. A new fetch does not alter a frozen report or
+what participants read: choose the version and press **Update the published
+version** to republish it explicitly. Closing uses the latest ready snapshot at
+that moment. Refreshing unchanged content reuses its existing snapshot.
+
 ## Putting the poll on the devices
 
 Once the statements are on Polis, **Publish the poll on the devices** on the
@@ -139,7 +185,9 @@ closes it.
 
 The files contain statement text only: no evidence, transcript, participant
 data or Citizens ids. They are meant to be published, so read them as if they
-already were. Seeds are deleted with the assembly. See
+already were. Result refreshes return aggregate counts and opinion groups only,
+never individual votes or participant identifiers. Seeds and result snapshots
+are deleted with the assembly. See
 [privacy.md](privacy.md).
 
 ## Troubleshooting

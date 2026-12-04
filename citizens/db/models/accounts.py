@@ -5,8 +5,8 @@
 In Nextcloud mode these tables exist (the migration is unconditional) and
 stay empty: settings live in Nextcloud's app config and identity comes from
 the AppAPI proxy. Standalone mode has neither, so Settings are rows here and
-an organizer is an `AppUser` who signed in with a password or, later,
-through OpenID Connect.
+an organizer is an `AppUser` who signed in with a password or through
+OpenID Connect.
 """
 
 from datetime import datetime

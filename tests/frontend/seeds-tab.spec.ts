@@ -10,6 +10,12 @@ const updateSeed = vi.fn()
 const approveAllSeeds = vi.fn()
 const downloadFromApi = vi.fn()
 const pushSeeds = vi.fn()
+const refreshPolisResults = vi.fn()
+const selectPolisCycle = vi.fn()
+const startPolisCycle = vi.fn()
+const attachPolisCycle = vi.fn()
+const previewPolisBriefing = vi.fn()
+const createPolisBriefing = vi.fn()
 const publishPoll = vi.fn()
 const unpublishPoll = vi.fn()
 const toast = vi.fn()
@@ -21,6 +27,13 @@ vi.mock('../../frontend/src/api', () => ({
 		updateSeed: (...a: unknown[]) => updateSeed(...a),
 		approveAllSeeds: (...a: unknown[]) => approveAllSeeds(...a),
 		pushSeeds: (...a: unknown[]) => pushSeeds(...a),
+		refreshPolisResults: (...a: unknown[]) => refreshPolisResults(...a),
+		selectPolisCycle: (...a: unknown[]) => selectPolisCycle(...a),
+		startPolisCycle: (...a: unknown[]) => startPolisCycle(...a),
+		attachPolisCycle: (...a: unknown[]) => attachPolisCycle(...a),
+		previewPolisBriefing: (...a: unknown[]) => previewPolisBriefing(...a),
+		createPolisBriefing: (...a: unknown[]) => createPolisBriefing(...a),
+		listPolisParticipantLinks: vi.fn().mockResolvedValue({ participants: [] }),
 		publishPoll: (...a: unknown[]) => publishPoll(...a),
 		unpublishPoll: (...a: unknown[]) => unpublishPoll(...a),
 		generateSeeds: (...a: unknown[]) => generateSeeds(...a),
@@ -55,6 +68,31 @@ function polisState(overrides: Record<string, unknown> = {}) {
 	}
 }
 
+function resultsPayload() {
+	return {
+		schema: 'citizens.polis-results/1' as const,
+		conversation: { id: 'abc', topic: 'Bologna' }, generated_at: '2026-12-03T10:00:00Z',
+		calculation: { status: 'ready' as const, math_tick: 12 },
+		participation: { participants: 12, voters: 9, voters_in_analysis: 3 },
+		votes: { total: 20, agree: 12, disagree: 5, pass: 3 },
+		statements: [{ tid: 3, text: 'More cycle lanes.', agree: 8, disagree: 1, pass: 1, group_informed_consensus: 0.82 }],
+		groups: [{ id: 0, size: 3, statements: [{ tid: 3, agree: 2, disagree: 0, pass: 0, representative: null }] }],
+		consensus: {
+			agree: [{ tid: 3, text: 'More cycle lanes.', n_success: 8, n_trials: 10, p_success: 0.8, p_test: 0.01 }],
+			disagree: [],
+		},
+	}
+}
+
+function cycle(overrides: Record<string, unknown> = {}) {
+	return {
+		id: 'cycle-1', conversation_id: 'abc', origin: 'CITIZENS', direction: 'BIDIRECTIONAL', status: 'ACTIVE',
+		url: 'https://p.example/abc', moderation_url: null, report_url: null, round_id: null,
+		result_snapshot_id: 'snap-1', pushed_at: null, results_fetched_at: null, closed_at: null,
+		created_at: '2026-12-03T10:00:00Z', latest_status: 'ready', latest_math_tick: 12, ...overrides,
+	}
+}
+
 function listing(overrides: Record<string, unknown> = {}) {
 	return {
 		assembly_id: 'a1', language: 'en', analysis_configured: true, findings_approved: 2,
@@ -71,6 +109,12 @@ beforeEach(() => {
 	toast.mockReset()
 	generateSeeds.mockReset().mockResolvedValue({ queued: true, target: 50 })
 	pushSeeds.mockReset().mockResolvedValue({ queued: true })
+	refreshPolisResults.mockReset().mockResolvedValue({ queued: true })
+	selectPolisCycle.mockReset().mockResolvedValue({})
+	startPolisCycle.mockReset().mockResolvedValue({ queued: true })
+	attachPolisCycle.mockReset().mockResolvedValue({ queued: true })
+	previewPolisBriefing.mockReset().mockResolvedValue({ question: 'Carry this forward?' })
+	createPolisBriefing.mockReset().mockResolvedValue({})
 	publishPoll.mockReset().mockResolvedValue({ published_at: '2026-11-13T11:00:00Z' })
 	unpublishPoll.mockReset().mockResolvedValue(undefined)
 	downloadFromApi.mockReset().mockResolvedValue(undefined)
@@ -326,5 +370,59 @@ describe('the Polis seeds tab', () => {
 		await slider.setValue(60)
 		await wrapper.find('[data-test="seeds-target-recommended"]').trigger('click')
 		expect((slider.element as HTMLInputElement).value).toBe('30')
+	})
+
+	it('refreshes and summarizes aggregate Polis results', async () => {
+		const result = resultsPayload()
+		listSeeds.mockResolvedValue(listing({
+			polis: polisState({
+				configured: true, conversation_id: 'abc', url: 'https://p.example/abc',
+				results: { latest: { snapshot: { id: 'snap-1' }, result }, job: null },
+			}),
+			seeds: [seed({ status: 'EXPORTED' })],
+		}))
+		const wrapper = mountWithI18n(SeedsTab, { props: { assembly: ASSEMBLY } })
+		await flushPromises()
+		expect(wrapper.find('[data-test="polis-participation"]').text()).toContain('9 voters')
+		expect(wrapper.find('[data-test="polis-consensus-agree"]').text()).toContain('More cycle lanes.')
+		expect(wrapper.find('[data-test="polis-group"]').text()).toContain('3 participants')
+
+		await wrapper.find('[data-test="polis-refresh"]').trigger('click')
+		await flushPromises()
+		expect(refreshPolisResults).toHaveBeenCalledWith('a1')
+		expect(String(toast.mock.calls[0][0])).toContain('refresh queued')
+	})
+
+	it('selects, starts and attaches cycles and explicitly previews/creates a briefing', async () => {
+		const first = cycle()
+		const second = cycle({ id: 'cycle-2', conversation_id: 'def', origin: 'POLIS', direction: 'POLIS_TO_CITIZENS' })
+		listSeeds.mockResolvedValue(listing({
+			polis: polisState({
+				configured: true, conversation_id: 'abc', url: 'https://p.example/abc',
+				cycles: { active_cycle_id: first.id, cycles: [first, second] },
+			}),
+			seeds: [seed({ status: 'EXPORTED' })],
+		}))
+		const wrapper = mountWithI18n(SeedsTab, { props: { assembly: ASSEMBLY } })
+		await flushPromises()
+		expect(wrapper.find('[data-test="polis-cycle-provenance"]').text()).toContain('Repeated Citizens–Polis cycle')
+
+		await wrapper.find('[data-test="polis-cycle-select"]').setValue('cycle-2')
+		await flushPromises()
+		expect(selectPolisCycle).toHaveBeenCalledWith('a1', 'cycle-2')
+		await wrapper.find('[data-test="polis-cycle-start"]').trigger('click')
+		await flushPromises()
+		expect(startPolisCycle).toHaveBeenCalledWith('a1')
+		await wrapper.find('[data-test="polis-cycle-attach-id"]').setValue('existing-1')
+		await wrapper.find('[data-test="polis-cycle-attach"]').trigger('click')
+		await flushPromises()
+		expect(attachPolisCycle).toHaveBeenCalledWith('a1', 'existing-1')
+
+		await wrapper.find('[data-test="polis-briefing-preview"]').trigger('click')
+		await flushPromises()
+		expect(previewPolisBriefing).toHaveBeenCalledWith('a1', 'cycle-1')
+		expect(wrapper.find('[data-test="polis-briefing"]').text()).toContain('Carry this forward?')
+		await wrapper.find('[data-test="polis-briefing-create"]').trigger('click')
+		expect(createPolisBriefing).toHaveBeenCalledWith('a1', 'cycle-1')
 	})
 })

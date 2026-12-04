@@ -15,6 +15,11 @@ For a participant who votes or writes a statement, Polis stores:
 * The address of the page the conversation was opened from, when embedded.
 * No location: the software can look one up from a network address, but that is off.
 
+If a Citizens organizer explicitly enables optional participant linkage, a personal voting URL carries a random `xid`; Polis uses the
+same participant record for that voter. The owner-only cluster endpoint can return that xid with its opinion group, but never votes,
+names, emails, profiles or cookies. No global xid whitelist is enabled, and anonymous voting without an xid remains available. Citizens
+is responsible for recording consent and for the expiry, revocation and deletion of its stored link metadata.
+
 For an organizer account, Polis stores:
 
 * A display name, a password hash, and a one-way hash of the e-mail address (`md5(e-mail)@dummy.net`). The address itself is never

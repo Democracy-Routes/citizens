@@ -185,6 +185,29 @@ CATALOGUE: dict[str, dict[str, str]] = {
         "type_singular.question": "Open question",
         "type_singular.minority_position": "Minority position",
         "type_singular.new_idea": "Emerging idea",
+        # wider Polis vote (aggregate results only)
+        "polis_heading": "Wider public vote (Polis)",
+        "polis_generated": "Polis calculation from {date}, version {tick}.",
+        "polis_participation": (
+            "{voters} people voted; {participants} participants in total; "
+            "{analysis} included in opinion groups."
+        ),
+        "polis_votes": "{total} votes: {agree} agree, {disagree} disagree, {pass} pass.",
+        "polis_consensus_agree": "Consensus through agreement",
+        "polis_consensus_disagree": "Consensus through disagreement",
+        "polis_consensus_statement": "{text} ({success} of {trials})",
+        "polis_groups": "Opinion groups",
+        "polis_briefing_title": "Briefing from the wider public vote",
+        "polis_briefing_prompt": (
+            "What should the assembly carry forward, change or examine next in response to these results?"
+        ),
+        "polis_group": "Group {number} — {size} participants",
+        "polis_representative_agree": (
+            "Representative agreement: {text} ({agree} agree, {disagree} disagree, {pass} pass)"
+        ),
+        "polis_representative_disagree": (
+            "Representative disagreement: {text} ({agree} agree, {disagree} disagree, {pass} pass)"
+        ),
         # dates
         "date_format": "{day} {month} {year}",
         **_months(_MONTHS_EN),
@@ -323,6 +346,29 @@ CATALOGUE: dict[str, dict[str, str]] = {
         "type_singular.question": "Domanda aperta",
         "type_singular.minority_position": "Posizione di minoranza",
         "type_singular.new_idea": "Idea emergente",
+        "polis_heading": "Voto pubblico più ampio (Polis)",
+        "polis_generated": "Calcolo Polis del {date}, versione {tick}.",
+        "polis_participation": (
+            "Hanno votato {voters} persone; {participants} partecipanti in totale; "
+            "{analysis} incluse nei gruppi di opinione."
+        ),
+        "polis_votes": "{total} voti: {agree} d'accordo, {disagree} in disaccordo, {pass} pass.",
+        "polis_consensus_agree": "Consenso attraverso l'accordo",
+        "polis_consensus_disagree": "Consenso attraverso il disaccordo",
+        "polis_consensus_statement": "{text} ({success} su {trials})",
+        "polis_groups": "Gruppi di opinione",
+        "polis_briefing_title": "Briefing dal voto pubblico più ampio",
+        "polis_briefing_prompt": (
+            "Cosa dovrebbe portare avanti, cambiare o esaminare ora l'assemblea "
+            "alla luce di questi risultati?"
+        ),
+        "polis_group": "Gruppo {number} — {size} partecipanti",
+        "polis_representative_agree": (
+            "Accordo rappresentativo: {text} ({agree} d'accordo, {disagree} in disaccordo, {pass} pass)"
+        ),
+        "polis_representative_disagree": (
+            "Disaccordo rappresentativo: {text} ({agree} d'accordo, {disagree} in disaccordo, {pass} pass)"
+        ),
         "date_format": "{day} {month} {year}",
         **_months(_MONTHS_IT),
     },
@@ -459,6 +505,31 @@ CATALOGUE: dict[str, dict[str, str]] = {
         "type_singular.question": "Offene Frage",
         "type_singular.minority_position": "Minderheitenposition",
         "type_singular.new_idea": "Aufkommende Idee",
+        "polis_heading": "Breitere öffentliche Abstimmung (Polis)",
+        "polis_generated": "Polis-Berechnung vom {date}, Version {tick}.",
+        "polis_participation": (
+            "{voters} Personen haben abgestimmt; {participants} Teilnehmende insgesamt; "
+            "{analysis} in Meinungsgruppen einbezogen."
+        ),
+        "polis_votes": (
+            "{total} Stimmen: {agree} Zustimmung, {disagree} Ablehnung, {pass} Enthaltung."
+        ),
+        "polis_consensus_agree": "Konsens durch Zustimmung",
+        "polis_consensus_disagree": "Konsens durch Ablehnung",
+        "polis_consensus_statement": "{text} ({success} von {trials})",
+        "polis_groups": "Meinungsgruppen",
+        "polis_briefing_title": "Briefing aus der breiteren öffentlichen Abstimmung",
+        "polis_briefing_prompt": (
+            "Was sollte die Versammlung aufgrund dieser Ergebnisse weiterverfolgen, "
+            "ändern oder als Nächstes prüfen?"
+        ),
+        "polis_group": "Gruppe {number} — {size} Teilnehmende",
+        "polis_representative_agree": (
+            "Repräsentative Zustimmung: {text} ({agree} Zustimmung, {disagree} Ablehnung, {pass} Enthaltung)"
+        ),
+        "polis_representative_disagree": (
+            "Repräsentative Ablehnung: {text} ({agree} Zustimmung, {disagree} Ablehnung, {pass} Enthaltung)"
+        ),
         "date_format": "{day}. {month} {year}",
         **_months(_MONTHS_DE),
     },
@@ -593,6 +664,28 @@ CATALOGUE: dict[str, dict[str, str]] = {
         "type_singular.question": "Question ouverte",
         "type_singular.minority_position": "Position minoritaire",
         "type_singular.new_idea": "Idée émergente",
+        "polis_heading": "Vote public élargi (Polis)",
+        "polis_generated": "Calcul Polis du {date}, version {tick}.",
+        "polis_participation": (
+            "{voters} personnes ont voté ; {participants} participants au total ; "
+            "{analysis} inclus dans les groupes d'opinion."
+        ),
+        "polis_votes": "{total} votes : {agree} pour, {disagree} contre, {pass} sans avis.",
+        "polis_consensus_agree": "Consensus par l'accord",
+        "polis_consensus_disagree": "Consensus par le désaccord",
+        "polis_consensus_statement": "{text} ({success} sur {trials})",
+        "polis_groups": "Groupes d'opinion",
+        "polis_briefing_title": "Briefing du vote public élargi",
+        "polis_briefing_prompt": (
+            "Que devrait l'assemblée reprendre, modifier ou examiner ensuite à la lumière de ces résultats ?"
+        ),
+        "polis_group": "Groupe {number} — {size} participants",
+        "polis_representative_agree": (
+            "Accord représentatif : {text} ({agree} pour, {disagree} contre, {pass} sans avis)"
+        ),
+        "polis_representative_disagree": (
+            "Désaccord représentatif : {text} ({agree} pour, {disagree} contre, {pass} sans avis)"
+        ),
         "date_format": "{day} {month} {year}",
         **_months(_MONTHS_FR),
     },
@@ -724,6 +817,31 @@ CATALOGUE: dict[str, dict[str, str]] = {
         "type_singular.question": "Pregunta abierta",
         "type_singular.minority_position": "Posición minoritaria",
         "type_singular.new_idea": "Idea emergente",
+        "polis_heading": "Votación pública ampliada (Polis)",
+        "polis_generated": "Cálculo de Polis del {date}, versión {tick}.",
+        "polis_participation": (
+            "Votaron {voters} personas; {participants} participantes en total; "
+            "{analysis} incluidas en los grupos de opinión."
+        ),
+        "polis_votes": (
+            "{total} votos: {agree} a favor, {disagree} en contra, {pass} sin opinión."
+        ),
+        "polis_consensus_agree": "Consenso mediante acuerdo",
+        "polis_consensus_disagree": "Consenso mediante desacuerdo",
+        "polis_consensus_statement": "{text} ({success} de {trials})",
+        "polis_groups": "Grupos de opinión",
+        "polis_briefing_title": "Briefing de la votación pública ampliada",
+        "polis_briefing_prompt": (
+            "¿Qué debería impulsar, cambiar o examinar a continuación la asamblea "
+            "a la luz de estos resultados?"
+        ),
+        "polis_group": "Grupo {number} — {size} participantes",
+        "polis_representative_agree": (
+            "Acuerdo representativo: {text} ({agree} a favor, {disagree} en contra, {pass} sin opinión)"
+        ),
+        "polis_representative_disagree": (
+            "Desacuerdo representativo: {text} ({agree} a favor, {disagree} en contra, {pass} sin opinión)"
+        ),
         "date_format": "{day} de {month} de {year}",
         **_months(_MONTHS_ES),
     },

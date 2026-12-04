@@ -22,6 +22,8 @@ from citizens.api.findings import router as findings_router
 from citizens.api.imports import router as imports_router
 from citizens.api.limits import BodySizeLimitMiddleware
 from citizens.api.organizer_page import router as organizer_page_router
+from citizens.api.polis_cycles import router as polis_cycles_router
+from citizens.api.polis_participants import router as polis_participants_router
 from citizens.api.public_facilitator import router as public_facilitator_router
 from citizens.api.public_recorder import router as public_recorder_router
 from citizens.api.recorder_page import router as recorder_page_router
@@ -132,6 +134,9 @@ async def lifespan(app: FastAPI):
         # not inferred, not corrected: the deployment runs as Nextcloud mode
         # and this line says why nothing works
         log.error("mode_invalid", problem=mode_problem)
+    oidc_problems = settings.oidc_problems()
+    if oidc_problems:
+        log.error("oidc_configuration_invalid", problems=oidc_problems)
     configure_database(sqlite_url(db_path(settings.app_persistent_storage)))
     run_migrations(sqlite_url(db_path(settings.app_persistent_storage)))
     if settings.is_standalone():
@@ -222,10 +227,12 @@ def create_app(with_auth: bool = True) -> FastAPI:
     app.include_router(findings_router, prefix="/api/v1")
     app.include_router(reports_router, prefix="/api/v1")
     app.include_router(seeds_router, prefix="/api/v1")
+    app.include_router(polis_cycles_router, prefix="/api/v1")
+    app.include_router(polis_participants_router, prefix="/api/v1")
     app.include_router(files_router, prefix="/api/v1")
     app.include_router(imports_router, prefix="/api/v1")
-    # /auth/config and /auth/me answer in both modes; the password routes
-    # only in standalone (they 404 otherwise)
+    # /auth/config and /auth/me answer in both modes; password and OIDC
+    # login routes only in standalone (they 404 otherwise)
     app.include_router(auth_router, prefix="/api/v1")
     app.include_router(recorder_page_router)
     if standalone:

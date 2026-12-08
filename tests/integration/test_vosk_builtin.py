@@ -12,6 +12,7 @@ import zipfile
 import pytest
 
 from citizens.api.admin import get_config_store, require_admin
+from citizens.jobs import runner
 from citizens.services import provider_config, vosk_builtin, vosk_models
 from tests.integration.test_admin_providers import MemoryStore
 
@@ -59,9 +60,12 @@ def test_a_model_is_installed_from_settings_and_removed_again(admin, monkeypatch
     monkeypatch.setattr(vosk_models, "_download", fake_download)
     assert client.post("/api/v1/admin/vosk/models/not-a-model/install").status_code == 422
     assert client.post("/api/v1/admin/vosk/models/vosk-model-xx-9.9/install").status_code == 404
+    claim_next_job = runner._claim_next_job
+    monkeypatch.setattr(runner, "_claim_next_job", lambda: None)
     queued = client.post(f"/api/v1/admin/vosk/models/{name}/install")
     assert queued.status_code == 202, queued.text
     assert client.post(f"/api/v1/admin/vosk/models/{name}/install").status_code == 409
+    monkeypatch.setattr(runner, "_claim_next_job", claim_next_job)
 
     deadline = time.time() + 30
     while time.time() < deadline:

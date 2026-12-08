@@ -27,6 +27,7 @@ delivery is one short write. The sweep is best-effort: a failure is logged
 and the next minute tries again.
 """
 
+import threading
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
@@ -54,6 +55,7 @@ from citizens.services.audit import record_audit_event
 from citizens.services.live_captions import LIVE_CAPTIONS
 
 log = get_logger(__name__)
+_delivery_lock = threading.Lock()
 
 LEVELS = ("off", "light", "normal", "active")
 #: how many times it may speak to one table in one session, by level
@@ -428,8 +430,18 @@ def tick(now: datetime | None = None) -> int:
     if not spoken:
         return 0
     delivered = 0
-    with session_scope() as session:
+    # Another tick may have delivered the same candidate while the model ran.
+    # Recheck under the short delivery lock, never around provider calls.
+    with _delivery_lock, session_scope() as session:
+        current = {
+            (item.round_id, item.table_number)
+            for item in plan(session, settings, now)
+        }
         for candidate, advice in spoken:
+            if (candidate.round_id, candidate.table_number) not in current:
+                log.info("facilitator_not_delivered", table_number=candidate.table_number,
+                         reason="superseded_by_another_tick")
+                continue
             try:
                 deliver(session, candidate, advice, model)
                 delivered += 1

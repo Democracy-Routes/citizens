@@ -8,6 +8,8 @@ phones only when none is; levels bound how often; thumbs down silence it;
 the Live tab reads the log; nothing is called without a key."""
 
 import re
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 from citizens.db.models.base import utcnow
@@ -129,6 +131,26 @@ def test_off_by_default_and_a_level_turns_it_on(client, monkeypatch):
         f"/api/v1/public/recorder/messages/{message['id']}/feedback", json={"helpful": True},
         headers=table1,
     ).status_code == 404
+
+
+def test_concurrent_ticks_deliver_only_one_intervention(client, monkeypatch):
+    assembly = _assembly(client)
+    _phone(client, assembly, 0)
+    _captions(monkeypatch)
+    _wire(monkeypatch)
+    both_planned = threading.Barrier(2)
+
+    def synchronized_chat(*args):
+        both_planned.wait(timeout=5)
+        return FacilitatorAdvice(kind="objective", text="What would make your list of three?")
+
+    monkeypatch.setattr(ai_svc, "chat_json", synchronized_chat)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        delivered = list(pool.map(lambda _: ai_svc.tick(), range(2)))
+
+    assert sum(delivered) == 1
+    log = client.get(f"/api/v1/rounds/{assembly['rounds'][0]['id']}/interventions").json()
+    assert len(log) == 1
 
 
 def test_the_facilitators_phone_gets_the_advice_first_and_decides(client, monkeypatch):

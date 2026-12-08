@@ -8,6 +8,7 @@
  * 'finishing' state with the audio safe in IndexedDB and no way to sync it.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { idb, type StoredChunk } from '../../frontend/src/recorder/idb'
 
 vi.mock('../../frontend/src/recorder/api', async () => {
 	const actual = await vi.importActual<Record<string, unknown>>('../../frontend/src/recorder/api')
@@ -20,11 +21,14 @@ vi.mock('../../frontend/src/recorder/api', async () => {
 		},
 	}
 })
+const persistedChunks: StoredChunk[] = []
 vi.mock('../../frontend/src/recorder/idb', () => ({
 	idb: {
 		putRecording: vi.fn().mockResolvedValue(undefined),
-		putChunk: vi.fn().mockResolvedValue(undefined),
-		chunksFor: vi.fn().mockResolvedValue([]),
+		putChunk: vi.fn().mockImplementation(async (chunk: StoredChunk) => {
+			persistedChunks.push(chunk)
+		}),
+		chunksFor: vi.fn().mockImplementation(async () => persistedChunks),
 		getRecordings: vi.fn().mockResolvedValue([{ recordingId: 'rec-1' }]),
 		countFor: vi.fn().mockResolvedValue(0),
 	},
@@ -41,10 +45,12 @@ vi.mock('../../frontend/src/recorder/useWakeLock', () => ({ wakeLockHeld: { valu
 const { RecorderEngine } = await import('../../frontend/src/recorder/engine')
 
 const track = { stop: vi.fn(), onended: null, onmute: null, onunmute: null, muted: false }
+let delayedRecorder: { ondataavailable: ((event: { data: Blob }) => void) | null }
 
 beforeEach(() => {
 	vi.useFakeTimers()
 	clientLog.mockClear()
+	persistedChunks.length = 0
 	Object.defineProperty(navigator, 'mediaDevices', {
 		value: {
 			getUserMedia: vi.fn().mockResolvedValue({ getTracks: () => [track], getAudioTracks: () => [track] }),
@@ -55,9 +61,12 @@ beforeEach(() => {
 	class WedgedMediaRecorder {
 		static isTypeSupported = () => true
 		state = 'recording'
-		ondataavailable: unknown = null
+		ondataavailable: ((event: { data: Blob }) => void) | null = null
 		onerror: unknown = null
 		onstop: unknown = null
+		constructor() {
+			delayedRecorder = this
+		}
 		start = vi.fn()
 		// stop() is accepted and nothing ever follows — no dataavailable, no stop
 		stop = vi.fn()
@@ -90,5 +99,22 @@ describe('finish() on a wedged recorder', () => {
 		expect(track.stop).toHaveBeenCalled()
 		expect(clientLog).toHaveBeenCalledWith('warn', 'recorder_stop_timeout', expect.anything())
 		expect(engine.state.phase).not.toBe('finishing')
+	})
+
+	it('preserves late final audio and marks a timed-out stop incomplete', async () => {
+		const engine = new RecorderEngine()
+		await engine.start('token', 'round-1', 'assembly-1', 1)
+
+		const finishing = engine.finish()
+		await vi.advanceTimersByTimeAsync(5_100)
+		await finishing
+
+		expect(vi.mocked(idb.putRecording).mock.calls.at(-1)?.[0]).toMatchObject({ captureIncomplete: true })
+
+		delayedRecorder.ondataavailable?.({ data: new Blob(['late final audio']) })
+		const internal = engine as unknown as { chunkPipeline: Promise<void> }
+		await internal.chunkPipeline
+
+		expect(await (await engine.localAudio()).text()).toBe('late final audio')
 	})
 })

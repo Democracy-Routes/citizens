@@ -187,6 +187,7 @@ export class RecorderEngine {
 	private abandoned = false
 	private uploadBlocked = false
 	private completionReady = false
+	private stopOutcomeUncertain = false
 	private unsavedChunks = new Map<number, Blob>()
 	private unsavedSegments = new Map<number, number>()
 	private retryDelay = RETRY_BASE_MS
@@ -261,9 +262,9 @@ export class RecorderEngine {
 		this.stream = stream
 		this.mediaRecorder = recorder
 		recorder.ondataavailable = (event: BlobEvent) => {
-			// nothing is added past a declared total: a straggler after
-			// finish() would sit beyond total_chunks and never be assembled
-			if (this.totalChunks !== null || !event.data || event.data.size === 0) return
+			// A timed-out stop is already marked incomplete: keep any late final
+			// blob for local recovery instead of discarding the only remaining copy.
+			if ((this.totalChunks !== null && !this.stopOutcomeUncertain) || !event.data || event.data.size === 0) return
 			this.lastChunkAt = Date.now()
 			if (document.visibilityState === 'hidden') this.chunksWhileHidden += 1
 			this.enqueueChunk(event.data, segment)
@@ -291,6 +292,7 @@ export class RecorderEngine {
 		// plain copy: the caller may hand us a Vue reactive proxy, which
 		// IndexedDB's structured clone cannot serialize
 		const recording: StoredRecording = { ...recordingMeta }
+		this.stopOutcomeUncertain = recording.captureIncomplete === true
 		this.token = token
 		this.assemblyId = recording.assemblyId
 		this.state.recordingId = recording.recordingId
@@ -343,7 +345,7 @@ export class RecorderEngine {
 			if (!meta) throw new Error(t('recorder.engine.metadataMissing'))
 			meta.totalChunks = this.totalChunks
 			meta.finishedAt = meta.finishedAt ?? Date.now()
-			meta.captureIncomplete = await this.persistedPrefixLength() !== this.totalChunks
+			meta.captureIncomplete = this.stopOutcomeUncertain || await this.persistedPrefixLength() !== this.totalChunks
 			await idb.putRecording(meta)
 			if (meta.captureIncomplete) {
 				this.state.error = t('recorder.safety.incomplete')
@@ -638,10 +640,12 @@ export class RecorderEngine {
 	 * the final dataavailable/stop pair. A recorder the OS killed under us
 	 * may never fire onstop; before the bound, finish() waited on it forever
 	 * and the screen sat in a button-less 'finishing' state. */
-	private async stopRecorder(recorder: MediaRecorder | null, stream: MediaStream | null): Promise<void> {
+	private async stopRecorder(recorder: MediaRecorder | null, stream: MediaStream | null): Promise<boolean> {
+		let timedOut = false
 		if (recorder) {
 			await new Promise<void>((resolve) => {
 				const timer = window.setTimeout(() => {
+					timedOut = true
 					clientLog('warn', 'recorder_stop_timeout', { state: recorder.state })
 					resolve()
 				}, RECORDER_STOP_TIMEOUT_MS)
@@ -666,6 +670,7 @@ export class RecorderEngine {
 			track.onunmute = null
 			track.stop()
 		}
+		return timedOut
 	}
 
 	private async sendHeartbeat(): Promise<void> {
@@ -880,7 +885,7 @@ export class RecorderEngine {
 		const stream = this.stream
 		this.mediaRecorder = null
 		this.stream = null
-		await this.stopRecorder(recorder, stream)
+		this.stopOutcomeUncertain = await this.stopRecorder(recorder, stream)
 
 		// wait until the final dataavailable chunk is persisted
 		await this.chunkPipeline
@@ -910,7 +915,7 @@ export class RecorderEngine {
 			if (!meta) throw new Error(t('recorder.engine.metadataMissing'))
 			meta.finishedAt = Date.now()
 			meta.totalChunks = this.totalChunks
-			meta.captureIncomplete = prefix !== this.seq || this.unsavedChunks.size > 0
+			meta.captureIncomplete = this.stopOutcomeUncertain || prefix !== this.seq || this.unsavedChunks.size > 0
 			await idb.putRecording(meta)
 		} catch {
 			this.state.storageError = true
@@ -919,10 +924,12 @@ export class RecorderEngine {
 			this.stopMonitors()
 			return
 		}
-		if (prefix !== this.seq || this.unsavedChunks.size > 0 || this.uploadBlocked) {
+		if (this.stopOutcomeUncertain || prefix !== this.seq || this.unsavedChunks.size > 0 || this.uploadBlocked) {
 			this.state.phase = 'failed'
 			this.state.errorKind = this.state.errorKind || 'rejected'
-			this.state.error = this.state.error || t('recorder.safety.storageUnavailable')
+			this.state.error = this.state.error || t(
+				this.stopOutcomeUncertain ? 'recorder.safety.incomplete' : 'recorder.safety.storageUnavailable',
+			)
 			this.stopMonitors()
 			return
 		}

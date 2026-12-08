@@ -11,6 +11,9 @@ import subprocess
 import time
 import zipfile
 
+from citizens.db.session import session_scope
+from citizens.services.jobs import has_live_job
+
 
 def _audio(tmp_path) -> bytes:
     path = tmp_path / "close.webm"
@@ -150,6 +153,15 @@ def test_files_listing_download_and_delete(client, tmp_path):
     assert audio.status_code == 200
     assert len(audio.content) > 0
     assert "attachment" in audio.headers["content-disposition"]
+
+    deadline = time.monotonic() + 30.0
+    while True:
+        with session_scope() as session:
+            if not has_live_job(session, "ASSEMBLE_AUDIO", "recording_id", recording_id):
+                break
+        if time.monotonic() >= deadline:
+            raise AssertionError("assembly job never settled")
+        time.sleep(0.05)
 
     deleted = client.delete(f"/api/v1/recordings/{recording_id}/audio")
     assert deleted.status_code == 200 and deleted.json()["freed_bytes"] > 0

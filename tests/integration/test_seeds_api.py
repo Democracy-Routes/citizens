@@ -27,6 +27,7 @@ from citizens.domain.analysis_schemas import (
     StatementSeedItem,
     StatementSeeds,
 )
+from citizens.jobs import runner
 from citizens.services import analysis as analysis_svc
 
 
@@ -173,8 +174,11 @@ def test_seeds_are_written_from_approved_findings_in_the_assembly_language(clien
         ])
     )
     url = f"/api/v1/assemblies/{assembly['id']}/seeds"
+    claim_next_job = runner._claim_next_job
+    monkeypatch.setattr(runner, "_claim_next_job", lambda: None)
     assert client.post(f"{url}/generate").json() == {"queued": True, "target": None}
     assert client.post(f"{url}/generate").json() == {"queued": False}  # one live job at a time
+    monkeypatch.setattr(runner, "_claim_next_job", claim_next_job)
     listing = _wait(client, assembly["id"], _settled)
     assert listing["job"]["state"] == "SUCCEEDED", listing["job"]
     texts = [s["text"] for s in listing["seeds"]]

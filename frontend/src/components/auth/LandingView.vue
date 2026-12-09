@@ -14,7 +14,7 @@ const emit = defineEmits<{ 'signed-in': [account: Account] }>()
 const { t } = useI18n()
 
 const links = LANDING_LINKS
-const iconUrl = '/img/app.svg'
+const iconUrl = '/img/democracy-routes-logo.svg'
 </script>
 
 <template>

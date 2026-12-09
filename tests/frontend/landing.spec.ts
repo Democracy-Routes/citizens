@@ -27,6 +27,8 @@ describe('LandingView', () => {
 	it('shows the title, the claim and the login card', () => {
 		expect(wrapper.find('[data-test="landing-title"]').text()).toBe('Democracy Routes')
 		expect(wrapper.text()).toContain('from the table to the report')
+		expect(wrapper.text()).toContain('Sign in to Democracy Routes.')
+		expect(wrapper.find('.cz-landing__hero img').attributes('src')).toBe('/img/democracy-routes-logo.svg')
 		expect(wrapper.find('[data-test="login-view"]').exists()).toBe(true)
 	})
 

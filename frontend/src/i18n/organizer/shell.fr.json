@@ -7,7 +7,7 @@
 		"assemblyMeta": "{participants} participant·e·s · {tables} tables",
 		"badge": {
 			"session": "Session",
-			"assembly": "Multi-session"
+			"assembly": "Assemblée"
 		},
 		"filter": {
 			"all": "Tout",
@@ -154,7 +154,7 @@
 	},
 	"auth": {
 		"title": "Connexion",
-		"lead": "Connectez-vous avec votre compte Citizens.",
+		"lead": "Connectez-vous à Democracy Routes.",
 		"username": "Nom d'utilisateur",
 		"password": "Mot de passe",
 		"signIn": "Se connecter",

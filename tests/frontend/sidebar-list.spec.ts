@@ -112,7 +112,7 @@ describe('the Recordings list', () => {
 
 		// something is open, so All hides every closed row
 		expect(names(wrapper)).toEqual(['Open assembly'])
-		expect(wrapper.findAll('.cz-kind-badge')[0].text()).toBe('Multi-session')
+		expect(wrapper.findAll('.cz-kind-badge')[0].text()).toBe('Assembly')
 
 		await clickChip(wrapper, 'Closed')
 		expect(names(wrapper)).toEqual(['Closed assembly', 'Closed session one'])

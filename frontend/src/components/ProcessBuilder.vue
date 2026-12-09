@@ -130,6 +130,13 @@ function previousType(index: number): ProcessStepType | null {
 function hasPreviousPolis(index: number): boolean {
 	return previousType(index) === 'POLIS_POLL'
 }
+function stepSummary(step: DraftStep): string {
+	const activity = t(step.type === 'CITIZENS_SESSION' ? 'organizer.process.citizensStep' : 'organizer.process.polisStep')
+	const customTitle = step.title.trim() && step.title.trim() !== activity ? `${step.title.trim()} · ` : ''
+	return step.type === 'CITIZENS_SESSION'
+		? `${customTitle}${t('organizer.process.minutes', { minutes: citizens(step).duration_minutes })}`
+		: customTitle.replace(/ · $/, '')
+}
 function addStep(type: ProcessStepType): void {
 	const step = makeStep(type)
 	steps.value.push(step)
@@ -252,7 +259,7 @@ async function submit(): Promise<void> {
 			<h3 id="cz-assembly-information">{{ t('organizer.process.assemblyInformation') }}</h3>
 			<div class="cz-field">
 				<label for="cz-process-name">{{ t('organizer.process.name') }}</label>
-				<input id="cz-process-name" v-model="name" maxlength="200" />
+				<input id="cz-process-name" v-model="name" type="text" maxlength="200" />
 			</div>
 			<div class="cz-fieldgrid">
 				<div class="cz-field">
@@ -296,7 +303,7 @@ async function submit(): Promise<void> {
 					v-for="(step, index) in steps"
 					:key="step.key"
 					class="cz-card cz-process-step"
-					:class="{ 'cz-process-step--over': dragOver === index }"
+					:class="{ 'cz-process-step--over': dragOver === index, 'cz-process-step--collapsed': expandedKey !== step.key }"
 					draggable="true"
 					:data-test="`process-step-${index}`"
 					@dragstart="dragStart(index, $event)"
@@ -311,7 +318,7 @@ async function submit(): Promise<void> {
 							<button class="cz-process-step__toggle" type="button" :aria-expanded="expandedKey === step.key" :aria-controls="`step-fields-${step.key}`" @click="expandedKey = expandedKey === step.key ? '' : step.key">
 								<SvgIcon :path="expandedKey === step.key ? mdiChevronDown : mdiChevronRight" :size="20" />
 								<strong>{{ index + 1 }}. {{ step.type === 'CITIZENS_SESSION' ? t('organizer.process.citizensStep') : t('organizer.process.polisStep') }}</strong>
-								<span class="cz-muted">{{ step.title }}<template v-if="step.type === 'CITIZENS_SESSION'"> · {{ t('organizer.process.minutes', { minutes: citizens(step).duration_minutes }) }}</template></span>
+								<span v-if="stepSummary(step)" class="cz-muted">{{ stepSummary(step) }}</span>
 							</button>
 						</div>
 						<div class="cz-row">
@@ -328,7 +335,7 @@ async function submit(): Promise<void> {
 						</p>
 						<div class="cz-field">
 							<label :for="`cz-process-step-title-${step.key}`">{{ t('organizer.process.stepTitle') }}</label>
-							<input :id="`cz-process-step-title-${step.key}`" v-model="step.title" maxlength="200" />
+							<input :id="`cz-process-step-title-${step.key}`" v-model="step.title" type="text" maxlength="200" />
 						</div>
 
 						<template v-if="step.type === 'CITIZENS_SESSION'">
@@ -450,6 +457,7 @@ async function submit(): Promise<void> {
 #citizens-app .cz-assembly-wizard { max-width: 860px; }
 #citizens-app .cz-process-steps { list-style: none; padding: 0; margin: 12px 0; }
 #citizens-app .cz-process-step { position: relative; margin-bottom: 10px; }
+#citizens-app .cz-process-step--collapsed { padding-top: 10px; padding-bottom: 10px; }
 #citizens-app .cz-process-step--over { border-color: var(--cz-primary); box-shadow: 0 -3px 0 var(--cz-primary); }
 #citizens-app .cz-process-step__head { gap: 8px; }
 #citizens-app .cz-process-step__summary { min-width: 0; flex: 1; }
@@ -474,6 +482,10 @@ async function submit(): Promise<void> {
 	#citizens-app .cz-process-step__head { align-items: flex-start; flex-direction: column; }
 	#citizens-app .cz-process-step__toggle { align-items: flex-start; flex-wrap: wrap; }
 	#citizens-app .cz-process-step__toggle > span { flex-basis: 100%; white-space: normal; }
+	#citizens-app .cz-process-step--collapsed .cz-process-step__head { align-items: center; flex-direction: row; }
+	#citizens-app .cz-process-step--collapsed .cz-process-step__summary { gap: 4px; }
+	#citizens-app .cz-process-step--collapsed .cz-process-step__toggle > span { flex-basis: auto; }
+	#citizens-app .cz-process-step--collapsed .cz-process-step__head > .cz-row:last-child { flex-shrink: 0; }
 	#citizens-app .cz-recording-modes { flex-direction: column; }
 	#citizens-app .cz-agenda-heading { align-items: flex-start; flex-direction: column; gap: 2px; }
 }

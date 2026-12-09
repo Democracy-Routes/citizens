@@ -146,7 +146,7 @@ describe('the home screen', () => {
 		expect(items[0].find('.cz-navitem__name').text()).toBe('How should local mobility improve?')
 		expect(items[0].find('.cz-navitem__meta').text()).toBe('Session · 3 tables')
 		expect(items[0].text()).not.toContain('participants')
-		expect(items[1].find('.cz-kind-badge').text()).toBe('Multi-session')
+		expect(items[1].find('.cz-kind-badge').text()).toBe('Assembly')
 		expect(items[1].find('.cz-navitem__name').text()).toBe('Milan Mobility')
 		expect(items[1].find('.cz-navitem__meta').text()).toContain('50 participants')
 	})
@@ -157,6 +157,6 @@ describe('the home screen', () => {
 		await flushPromises()
 
 		const items = wrapper.findAll('.cz-navitem')
-		expect(items[0].find('.cz-kind-badge').text()).toBe('Multi-session')
+		expect(items[0].find('.cz-kind-badge').text()).toBe('Assembly')
 	})
 })

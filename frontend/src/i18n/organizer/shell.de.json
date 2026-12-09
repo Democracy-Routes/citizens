@@ -7,7 +7,7 @@
 		"assemblyMeta": "{participants} Teilnehmende · {tables} Tische",
 		"badge": {
 			"session": "Sitzung",
-			"assembly": "Mehrsitzung"
+			"assembly": "Versammlung"
 		},
 		"filter": {
 			"all": "Alle",
@@ -154,7 +154,7 @@
 	},
 	"auth": {
 		"title": "Anmelden",
-		"lead": "Melden Sie sich mit Ihrem Citizens-Konto an.",
+		"lead": "Melden Sie sich bei Democracy Routes an.",
 		"username": "Benutzername",
 		"password": "Passwort",
 		"signIn": "Anmelden",

@@ -7,7 +7,7 @@
 		"assemblyMeta": "{participants} participantes · {tables} mesas",
 		"badge": {
 			"session": "Sesión",
-			"assembly": "Multisesión"
+			"assembly": "Asamblea"
 		},
 		"filter": {
 			"all": "Todas",
@@ -154,7 +154,7 @@
 	},
 	"auth": {
 		"title": "Iniciar sesión",
-		"lead": "Inicia sesión con tu cuenta de Citizens.",
+		"lead": "Inicia sesión en Democracy Routes.",
 		"username": "Nombre de usuario",
 		"password": "Contraseña",
 		"signIn": "Iniciar sesión",

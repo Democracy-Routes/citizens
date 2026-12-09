@@ -26,17 +26,18 @@
 	},
 	"home": {
 		"title": "Citizens",
-		"hint": "„Jetzt aufnehmen“ ist für eine schnelle Aufnahme mit diesem Telefon: Wenn alle fertig sind, entsteht der Bericht von selbst. Eine Sitzung ist eine organisierte Diskussion an einem oder mehreren Tischen, mit Ihrer Prüfung. Fügen Sie eine zweite Sitzung hinzu, wird daraus eine Mehrsitzungs-Veranstaltung: dieselben Personen, ein gemeinsamer Bericht über alle Sitzungen.",
+		"standaloneTitle": "Democracy Routes",
+		"hint": "Nehmen Sie sofort eine Diskussion auf oder organisieren Sie eine Versammlung mit einem oder mehreren Tischen und Diskussionsrunden.",
 		"readyTitle": "Ihr Recorder ist bereit.",
 		"readyBody": "Der Browser hat ihn nicht von selbst geöffnet – öffnen Sie ihn hier, auf diesem Telefon.",
 		"openRecorder": "Recorder öffnen",
 		"preparing": "Wird vorbereitet…",
 		"recordNow": "Jetzt aufnehmen",
-		"recordNowHint": "Dieses Telefon, keine Einrichtung. Wenn alle fertig sind, wird der Bericht von selbst erstellt, ohne Prüfung.",
+		"recordNowHint": "Starten Sie sofort die Aufnahme und erstellen Sie automatisch einen Bericht.",
 		"importSession": "Sitzung importieren",
 		"importSessionHint": "Eine von diesem oder einem anderen Server exportierte Sitzung oder Mehrsitzungs-Veranstaltung samt Transkripten und Audio übernehmen.",
-		"createSession": "Sitzung erstellen",
-		"createSessionHint": "Eine oder mehrere Sitzungen an einem oder mehreren Tischen. Eine Frage, QR-Codes, Sie starten und beenden sie; mit einer zweiten Sitzung wird daraus eine Mehrsitzungs-Veranstaltung."
+		"createSession": "Versammlung erstellen",
+		"createSessionHint": "Organisieren Sie eine oder mehrere Diskussionen an einem oder mehreren Tischen."
 	},
 	"sessionWizard": {
 		"title": "Sitzung erstellen",

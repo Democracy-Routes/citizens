@@ -26,17 +26,18 @@
 	},
 	"home": {
 		"title": "Citizens",
-		"hint": "« Enregistrer maintenant » sert à enregistrer vite avec ce téléphone : quand tout le monde a terminé, le rapport se génère tout seul. Une Session est une discussion organisée à une ou plusieurs tables, avec votre relecture. Ajoutez une seconde session et elle devient un événement multi-sessions : les mêmes personnes, un seul rapport pour l'ensemble.",
+		"standaloneTitle": "Democracy Routes",
+		"hint": "Enregistrez immédiatement une discussion ou organisez une assemblée avec une ou plusieurs tables et séries de discussions.",
 		"readyTitle": "Votre enregistreur est prêt.",
 		"readyBody": "Le navigateur ne l'a pas ouvert de lui-même — ouvrez-le ici, sur ce téléphone.",
 		"openRecorder": "Ouvrir l'enregistreur",
 		"preparing": "Préparation…",
 		"recordNow": "Enregistrer maintenant",
-		"recordNowHint": "Ce téléphone, aucune configuration. Quand tout le monde a terminé, le rapport est généré tout seul, sans relecture.",
+		"recordNowHint": "Lancez immédiatement l’enregistrement et générez automatiquement un rapport.",
 		"importSession": "Importer une session",
 		"importSessionHint": "Reprendre une session ou un événement multi-sessions exporté depuis ce serveur ou un autre, avec ses transcriptions et son audio.",
-		"createSession": "Créer une session",
-		"createSessionHint": "Une ou plusieurs sessions, à une ou plusieurs tables. Une question, des codes QR ; c'est vous qui la démarrez et la terminez ; ajoutez une seconde session pour en faire un événement multi-sessions."
+		"createSession": "Créer une assemblée",
+		"createSessionHint": "Organisez une ou plusieurs discussions à une ou plusieurs tables."
 	},
 	"sessionWizard": {
 		"title": "Créer une session",

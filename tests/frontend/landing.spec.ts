@@ -25,7 +25,7 @@ describe('LandingView', () => {
 	const wrapper = mountWithI18n(LandingView, { props: { config: CONFIG } })
 
 	it('shows the title, the claim and the login card', () => {
-		expect(wrapper.find('[data-test="landing-title"]').text()).toBe('Citizens')
+		expect(wrapper.find('[data-test="landing-title"]').text()).toBe('Democracy Routes')
 		expect(wrapper.text()).toContain('from the table to the report')
 		expect(wrapper.find('[data-test="login-view"]').exists()).toBe(true)
 	})

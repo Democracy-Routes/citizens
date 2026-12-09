@@ -26,17 +26,18 @@
 	},
 	"home": {
 		"title": "Citizens",
-		"hint": "Grabar ahora sirve para grabar deprisa con este teléfono: cuando todos terminan, el informe se genera solo. Una Sesión es una discusión organizada en una o más mesas, con tu revisión. Añade una segunda sesión y pasa a ser un evento multisesión: las mismas personas, un solo informe para todas.",
+		"standaloneTitle": "Democracy Routes",
+		"hint": "Graba un debate inmediatamente u organiza una asamblea con una o varias mesas y rondas de debate.",
 		"readyTitle": "Tu grabador está listo.",
 		"readyBody": "El navegador no lo abrió por sí solo: ábrelo desde aquí, en este teléfono.",
 		"openRecorder": "Abrir el grabador",
 		"preparing": "Preparando…",
 		"recordNow": "Grabar ahora",
-		"recordNowHint": "Este teléfono, sin configuración. Cuando todos terminan, el informe se genera solo, sin revisión.",
+		"recordNowHint": "Empieza a grabar inmediatamente y genera un informe automáticamente.",
 		"importSession": "Importar una sesión",
 		"importSessionHint": "Traer una sesión o un evento multisesión exportado desde este u otro servidor, con sus transcripciones y audio.",
-		"createSession": "Crear una sesión",
-		"createSessionHint": "Una o más sesiones en una o más mesas. Una pregunta, códigos QR; tú la inicias y la terminas; añade una segunda sesión para convertirla en un evento multisesión."
+		"createSession": "Crear una asamblea",
+		"createSessionHint": "Organiza uno o más debates en una o varias mesas."
 	},
 	"sessionWizard": {
 		"title": "Crear una sesión",

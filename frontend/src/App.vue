@@ -31,8 +31,8 @@ const { t, te } = useI18n()
 
 const assemblies = ref<Assembly[]>([])
 const loaded = ref(false)
-// Home is where everyone lands: Record now or Create a session (a second
-// session in the wizard makes it a multi-session event). The app used to open the first assembly, which presumed there
+// Home is where everyone lands: Record now or Create an assembly.
+// The app used to open the first assembly, which presumed there
 // was one to configure.
 const view = ref<View>({ name: 'home' })
 const isAdmin = ref(false)

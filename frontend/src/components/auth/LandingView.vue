@@ -22,7 +22,7 @@ const iconUrl = '/img/app.svg'
 		<div class="cz-landing__inner">
 			<header class="cz-landing__hero">
 				<img :src="iconUrl" alt="" width="56" height="56" />
-				<h1 data-test="landing-title">{{ t('organizer.shell.landing.title') }}</h1>
+				<h1 data-test="landing-title">{{ t('organizer.shell.home.standaloneTitle') }}</h1>
 				<p class="cz-landing__claim">{{ t('organizer.shell.landing.claim') }}</p>
 				<p class="cz-muted">{{ t('organizer.shell.landing.lead') }}</p>
 			</header>

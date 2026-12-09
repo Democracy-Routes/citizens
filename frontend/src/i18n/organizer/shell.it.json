@@ -26,17 +26,18 @@
 	},
 	"home": {
 		"title": "Citizens",
-		"hint": "Registra ora serve per una registrazione veloce da questo telefono: quando tutti hanno finito, il report si genera da solo. Una sessione è una discussione organizzata a uno o più tavoli, con la tua revisione. Aggiungi una seconda sessione e diventa un evento multisessione: le stesse persone, un unico report per tutte le sessioni.",
+		"standaloneTitle": "Democracy Routes",
+		"hint": "Registra subito una discussione oppure organizza un'assemblea con uno o più tavoli e turni di discussione.",
 		"readyTitle": "Il registratore è pronto.",
 		"readyBody": "Il browser non lo ha aperto da solo — aprilo da qui, su questo telefono.",
 		"openRecorder": "Apri il registratore",
 		"preparing": "Preparazione…",
 		"recordNow": "Registra ora",
-		"recordNowHint": "Questo telefono, nessuna configurazione. Quando tutti hanno finito, il report si genera da solo, senza revisione.",
+		"recordNowHint": "Avvia subito la registrazione e genera automaticamente un report.",
 		"importSession": "Importa una sessione",
 		"importSessionHint": "Porta una sessione o un evento multisessione esportato da questo o da un altro server, con trascrizioni e audio.",
-		"createSession": "Crea una sessione",
-		"createSessionHint": "Una o più sessioni a uno o più tavoli. Una domanda, i codici QR, la avvii e la concludi tu; aggiungi una seconda sessione per farne un evento multisessione."
+		"createSession": "Crea un'assemblea",
+		"createSessionHint": "Organizza una o più discussioni a uno o più tavoli."
 	},
 	"sessionWizard": {
 		"title": "Crea una sessione",

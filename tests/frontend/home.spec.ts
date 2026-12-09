@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Philip <philip@decentsoftwa.re>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * Home is where everyone lands: Record now and Create a session, with Import
+ * Home is where everyone lands: Record now and Create an assembly, with Import
  * as a small footer link. Nobody is made to configure a multi-session event
  * to record a discussion, and a standalone Session is listed as a Session,
  * never as a multi-session event — the sidebar says which with a kind badge.
@@ -9,6 +9,7 @@
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../../frontend/src/App.vue'
+import { auth } from '../../frontend/src/auth'
 import ImportSessionDialog from '../../frontend/src/components/ImportSessionDialog.vue'
 import { mountWithI18n } from './support/mount'
 
@@ -39,6 +40,7 @@ const assembly = {
 beforeEach(() => {
 	listAssemblies.mockReset().mockResolvedValue([])
 	recordNow.mockReset()
+	auth.config = null
 	document.documentElement.lang = 'it-IT'
 })
 
@@ -53,12 +55,22 @@ describe('the home screen', () => {
 		await flushPromises()
 
 		const names = wrapper.findAll('.cz-home__action-name').map((n) => n.text())
-		expect(names).toEqual(['Record now', 'Create a session'])
+		expect(names).toEqual(['Record now', 'Create an assembly'])
 		const importLink = wrapper.find('.cz-home__foot [data-test="home-import"]')
 		expect(importLink.exists()).toBe(true)
 		expect(importLink.text()).toBe('Import a session')
 		// the first assembly used to be opened automatically on load
 		expect(wrapper.find('.cz-pagehead').exists()).toBe(false)
+	})
+
+	it('uses the Democracy Routes identity only in standalone mode', async () => {
+		auth.config = {
+			mode: 'standalone', version: 'test', login: { password: true, oidc: false },
+			mail: false, languages: ['en', 'it', 'de', 'fr', 'es'],
+		}
+		const wrapper = mountWithI18n(App)
+		await flushPromises()
+		expect(wrapper.find('.cz-home__title').text()).toBe('Democracy Routes')
 	})
 
 	it('Record now asks for a Session in the page language and opens the recorder', async () => {
@@ -108,13 +120,13 @@ describe('the home screen', () => {
 		expect(wrapper.find('.cz-home__action-name').text()).toBe('Record now')
 	})
 
-	it('Create a session opens the one wizard, and the footer link opens the import dialog', async () => {
+	it('Create an assembly opens the unified wizard, and the footer link opens the import dialog', async () => {
 		const wrapper = mountWithI18n(App)
 		await flushPromises()
 
 		await wrapper.findAll('.cz-home__action')[1].trigger('click')
-		expect(wrapper.find('h2').text()).toBe('Create a session')
-		expect(wrapper.find('#cz-session-objective').exists()).toBe(true)
+		expect(wrapper.find('h2').text()).toBe('Create an assembly')
+		expect(wrapper.find('[data-test="process-step-0"] textarea[id*="objective"]').exists()).toBe(true)
 
 		// the sidebar's Home button leads back; the home view is mounted afresh
 		await wrapper.find('.cz-sidebar__top button').trigger('click')

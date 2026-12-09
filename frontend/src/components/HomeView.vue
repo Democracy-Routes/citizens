@@ -1,16 +1,15 @@
 <!-- SPDX-FileCopyrightText: 2026 Philip <philip@decentsoftwa.re>
      SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-import { mdiMicrophone, mdiPlayCircleOutline } from '@mdi/js'
+import { mdiAccountGroupOutline, mdiMicrophone } from '@mdi/js'
 import { useI18n } from 'vue-i18n'
+import { isStandalone } from '../auth'
 import CzButton from './ui/CzButton.vue'
 import SvgIcon from './ui/SvgIcon.vue'
 
 const { t } = useI18n()
 
-/** Two ways in, and Import as a footer link. Record now is the fastest: a
- * Session with one table, and this very device as its recorder. Create a
- * session is the one wizard; a second session in it makes a multi-session event. */
+/** Two ways in, and Import as a footer link. */
 defineProps<{
 	/** a Record now request is in flight */
 	recording: boolean
@@ -25,7 +24,7 @@ const emit = defineEmits<{ recordNow: []; createSession: []; importSession: [] }
 
 <template>
 	<div class="cz-page cz-home">
-		<h2 class="cz-home__title">{{ t('organizer.shell.home.title') }}</h2>
+		<h2 class="cz-home__title">{{ isStandalone ? t('organizer.shell.home.standaloneTitle') : t('organizer.shell.home.title') }}</h2>
 		<p class="cz-home__hint cz-muted">
 			{{ t('organizer.shell.home.hint') }}
 		</p>
@@ -47,7 +46,7 @@ const emit = defineEmits<{ recordNow: []; createSession: []; importSession: [] }
 				<span class="cz-home__action-hint">{{ t('organizer.shell.home.recordNowHint') }}</span>
 			</button>
 			<button class="cz-home__action" @click="emit('createSession')">
-				<SvgIcon :path="mdiPlayCircleOutline" :size="28" />
+				<SvgIcon :path="mdiAccountGroupOutline" :size="28" />
 				<span class="cz-home__action-name">{{ t('organizer.shell.home.createSession') }}</span>
 				<span class="cz-home__action-hint">{{ t('organizer.shell.home.createSessionHint') }}</span>
 			</button>

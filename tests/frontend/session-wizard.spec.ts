@@ -1,242 +1,145 @@
 // SPDX-FileCopyrightText: 2026 Philip <philip@decentsoftwa.re>
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/**
- * Create a session is one step: question, optional objective, duration,
- * tables, mode. It asks for no assembly and sends exactly what the server's
- * SessionCreate accepts. "Add another session" turns it into a multi-session
- * event, which goes to createAssembly with one round per session.
- */
 import { flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import SessionWizard from '../../frontend/src/components/SessionWizard.vue'
 import { mountWithI18n } from './support/mount'
 
-const createSession = vi.fn()
 const createAssembly = vi.fn()
+const createProcess = vi.fn()
+const getProviders = vi.fn()
 
 vi.mock('../../frontend/src/api', () => ({
 	api: {
-		createSession: (...a: unknown[]) => createSession(...a),
 		createAssembly: (...a: unknown[]) => createAssembly(...a),
+		createProcess: (...a: unknown[]) => createProcess(...a),
+		getProviders: (...a: unknown[]) => getProviders(...a),
 	},
-	ApiError: class extends Error {
-		status = 0
-	},
+	ApiError: class extends Error { status = 0 },
 	BASE: '',
 }))
 
-// a block body: a returned mock would be run as the teardown hook
+const invites = [{ table_number: 1, url: 'u', qr_svg: '<svg/>' }]
+
 beforeEach(() => {
-	createSession.mockReset()
-	createAssembly.mockReset().mockResolvedValue({ id: 'a1', invites: [{ table_number: 1, url: 'u', qr_svg: '<svg/>' }] })
+	createAssembly.mockReset().mockResolvedValue({ id: 'a1', invites })
+	createProcess.mockReset()
+	getProviders.mockReset().mockResolvedValue({ polis: { url: '', configured: false, key_hint: '' } })
 })
 
-function submitButton(wrapper: ReturnType<typeof mountWithI18n>) {
-	return wrapper.findAll('button').find((b) => b.text().includes('Start Session'))!
+async function mountWizard() {
+	const wrapper = mountWithI18n(SessionWizard)
+	await flushPromises()
+	return wrapper
+}
+async function ready() {
+	const wrapper = await mountWizard()
+	await wrapper.find('#cz-process-name').setValue('Bologna Mobility')
+	await wrapper.find('[data-test="process-step-0"] textarea[id*="question"]').setValue('How should local mobility improve?')
+	return wrapper
+}
+function submitButton(wrapper: Awaited<ReturnType<typeof mountWizard>>) {
+	return wrapper.find('[data-test="process-save"]')
 }
 
-describe('the session wizard', () => {
-	it('will not start without a question', async () => {
-		const wrapper = mountWithI18n(SessionWizard)
-		expect(submitButton(wrapper).attributes('disabled')).toBeDefined()
+describe('the unified assembly wizard', () => {
+	it('starts with one expanded table discussion and no creation-kind choice', async () => {
+		const wrapper = await mountWizard()
+		expect(wrapper.find('[data-test="wizard-kind"]').exists()).toBe(false)
+		expect(wrapper.findAll('.cz-process-step')).toHaveLength(1)
+		expect(wrapper.text()).toContain('Table discussion')
+		expect(wrapper.find('[data-test="process-step-0"] textarea[id*="question"]').exists()).toBe(true)
+		expect(wrapper.find('[data-test="process-add-polis"]').exists()).toBe(false)
+		expect((wrapper.find('#cz-process-tables').element as HTMLInputElement).value).toBe('1')
+		expect((wrapper.find('input[value="orchestrated"]').element as HTMLInputElement).checked).toBe(true)
+	})
 
-		await wrapper.find('#cz-session-question').setValue('How should local mobility improve?')
+	it('creates a one-round assembly with its invitations and preserves recording and retention defaults', async () => {
+		const wrapper = await ready()
+		await wrapper.find('[data-test="process-save"]').trigger('click')
+		await flushPromises()
+
+		expect(createProcess).not.toHaveBeenCalled()
+		expect(createAssembly).toHaveBeenCalledWith({
+			name: 'Bologna Mobility', description: '', language: 'en', recording_mode: 'orchestrated',
+			expected_participants: 50, default_table_count: 1, analysis_instructions: '',
+			participant_consent: 'required', zero_retention: false, audio_retention_days: null,
+			rounds: [{
+				title: 'Table discussion', question: 'How should local mobility improve?',
+				objective: undefined, duration_minutes: 30,
+			}],
+		})
+		expect(wrapper.emitted('created')?.[0]).toEqual(['a1', invites])
+	})
+
+	it('adds multiple discussions, collapses the completed card and reports the total duration', async () => {
+		const wrapper = await ready()
+		await wrapper.find('[data-test="process-add-citizens"]').trigger('click')
+		expect(wrapper.findAll('.cz-process-step')).toHaveLength(2)
+		expect(wrapper.find('[data-test="process-step-0"] textarea[id*="question"]').exists()).toBe(false)
+		expect(wrapper.find('[data-test="process-step-1"] textarea[id*="question"]').exists()).toBe(true)
+		await wrapper.find('[data-test="process-step-1"] textarea[id*="question"]').setValue('What should happen next?')
+		await wrapper.find('[data-test="process-step-1"] input[id*="duration"]').setValue(20)
+		expect(wrapper.find('[data-test="agenda-total"]').text()).toContain('50 min planned')
+
+		await wrapper.find('[data-test="process-save"]').trigger('click')
+		await flushPromises()
+		expect(createAssembly.mock.calls[0][0].rounds).toHaveLength(2)
+		expect(createAssembly.mock.calls[0][0].rounds[1]).toMatchObject({ question: 'What should happen next?', duration_minutes: 20 })
+	})
+
+	it('allows zero planned minutes and keeps five tables in the payload', async () => {
+		const wrapper = await ready()
+		await wrapper.find('#cz-process-tables').setValue(5)
+		await wrapper.find('[data-test="process-step-0"] input[id*="duration"]').setValue(0)
 		expect(submitButton(wrapper).attributes('disabled')).toBeUndefined()
-	})
-
-	it('allows a duration of 0 — no planned time — and does not block starting', async () => {
-		const wrapper = mountWithI18n(SessionWizard)
-		await wrapper.find('#cz-session-question').setValue('Q')
-		await wrapper.find('#cz-session-duration').setValue(0)
-
-		expect(wrapper.text()).toContain('No planned time')
-		expect(submitButton(wrapper).attributes('disabled')).toBeUndefined()
-
-		createSession.mockResolvedValue({
-			session_id: 'r', container_id: 'c', question: 'Q', objective: null,
-			recording_mode: 'orchestrated', table_count: 1, invites: [],
-		})
 		await submitButton(wrapper).trigger('click')
 		await flushPromises()
-		expect(createSession.mock.calls[0][0]).toMatchObject({ duration_minutes: 0 })
+		expect(createAssembly.mock.calls[0][0]).toMatchObject({ default_table_count: 5 })
+		expect(createAssembly.mock.calls[0][0].rounds[0]).toMatchObject({ duration_minutes: 0 })
 	})
 
-	it('sends question, objective, duration, tables and mode, then hands over the QR codes', async () => {
-		createSession.mockResolvedValue({
-			session_id: 'r-1', container_id: 'c-1', question: 'Q', objective: 'O',
-			recording_mode: 'independent', table_count: 4,
-			invites: [{ table_number: 1, url: 'u', qr_svg: '<svg/>' }],
-		})
-		const wrapper = mountWithI18n(SessionWizard)
-
-		await wrapper.find('#cz-session-question').setValue('  How should local mobility improve?  ')
-		await wrapper.find('#cz-session-objective').setValue('Produce three concrete proposals.')
-		await wrapper.find('#cz-session-duration').setValue(20)
-		await wrapper.find('#cz-session-tables').setValue(4)
-		await wrapper.find('input[value="independent"]').setValue()
-		await wrapper.find('#cz-session-language').setValue('it')
-		await submitButton(wrapper).trigger('click')
-		await flushPromises()
-
-		expect(createSession).toHaveBeenCalledWith({
-			question: 'How should local mobility improve?',
-			objective: 'Produce three concrete proposals.',
-			duration_minutes: 20,
-			table_count: 4,
-			recording_mode: 'independent',
-			language: 'it',
-		})
-		expect(wrapper.emitted('created')?.[0]).toEqual([
-			'c-1', [{ table_number: 1, url: 'u', qr_svg: '<svg/>' }],
-		])
-	})
-
-	it('sends no objective when none was typed', async () => {
-		createSession.mockResolvedValue({
-			session_id: 'r-1', container_id: 'c-1', question: 'Q', objective: null,
-			recording_mode: 'orchestrated', table_count: 1, invites: [],
-		})
-		const wrapper = mountWithI18n(SessionWizard)
-
-		await wrapper.find('#cz-session-question').setValue('Q')
-		await submitButton(wrapper).trigger('click')
-		await flushPromises()
-
-		expect(createSession.mock.calls[0][0]).toMatchObject({ objective: null, table_count: 1 })
-	})
-
-	it('one room, many phones means one table', async () => {
-		const wrapper = mountWithI18n(SessionWizard)
-		await wrapper.find('#cz-session-tables').setValue(6)
+	it('keeps one room with multiple phones at one table', async () => {
+		const wrapper = await ready()
+		await wrapper.find('#cz-process-tables').setValue(6)
 		await wrapper.find('input[value="plenary"]').setValue()
-
-		expect(wrapper.find('#cz-session-tables').exists()).toBe(false)
-		await wrapper.find('#cz-session-question').setValue('Q')
-		createSession.mockResolvedValue({
-			session_id: 'r', container_id: 'c', question: 'Q', objective: null,
-			recording_mode: 'plenary', table_count: 1, invites: [],
-		})
+		expect((wrapper.find('#cz-process-tables').element as HTMLInputElement).disabled).toBe(true)
 		await submitButton(wrapper).trigger('click')
 		await flushPromises()
-		expect(createSession.mock.calls[0][0]).toMatchObject({ recording_mode: 'plenary', table_count: 1 })
+		expect(createAssembly.mock.calls[0][0]).toMatchObject({ recording_mode: 'plenary', default_table_count: 1 })
 	})
 
-	it('keeps the form and shows the reason when the server refuses', async () => {
-		createSession.mockRejectedValue(new Error('HTTP 503'))
-		const wrapper = mountWithI18n(SessionWizard)
-
-		await wrapper.find('#cz-session-question').setValue('Q')
+	it.each([
+		['days', 45, false],
+		['zero', undefined, true],
+	])('exposes the %s retention choice without changing it silently', async (mode, days, zero) => {
+		const wrapper = await ready()
+		await wrapper.find('[data-test="process-retention"] summary').trigger('click')
+		await wrapper.find(`[data-test="process-retention"] input[value="${mode}"]`).setValue()
+		if (mode === 'days') await wrapper.find('[data-test="process-retention"] input[type="number"]').setValue(45)
 		await submitButton(wrapper).trigger('click')
 		await flushPromises()
+		const payload = createAssembly.mock.calls[0][0]
+		expect(payload.zero_retention).toBe(zero)
+		expect(payload.audio_retention_days).toBe(days)
+	})
 
+	it('keeps the agenda and shows the server error after a refusal', async () => {
+		createAssembly.mockRejectedValue(new Error('HTTP 503'))
+		const wrapper = await ready()
+		await submitButton(wrapper).trigger('click')
+		await flushPromises()
 		expect(wrapper.find('.cz-error').text()).toContain('HTTP 503')
+		expect((wrapper.find('#cz-process-name').element as HTMLInputElement).value).toBe('Bologna Mobility')
 		expect(wrapper.emitted('created')).toBeUndefined()
-		expect((wrapper.find('#cz-session-question').element as HTMLTextAreaElement).value).toBe('Q')
 	})
 
-	describe('adding a second session', () => {
-		async function twoSessions() {
-			const wrapper = mountWithI18n(SessionWizard)
-			await wrapper.find('#cz-session-question').setValue('Q1')
-			await wrapper.find('[data-test="wizard-add-session"]').trigger('click')
-			return wrapper
-		}
-		function createButton(wrapper: ReturnType<typeof mountWithI18n>) {
-			return wrapper.findAll('button').find((b) => b.text().includes('Create the multi-session event'))!
-		}
-
-		it('asks for a name and sends createAssembly with two rounds', async () => {
-			const wrapper = await twoSessions()
-			expect(wrapper.find('h2').text()).toBe('Create a multi-session event')
-			expect(wrapper.find('[data-test="wizard-multi"]').exists()).toBe(true)
-
-			// the second session needs a question, and the event a name
-			expect(createButton(wrapper).attributes('disabled')).toBeDefined()
-			await wrapper.find('#cz-session-question-1').setValue('  Q2  ')
-			expect(createButton(wrapper).attributes('disabled')).toBeDefined()
-			await wrapper.find('#cz-event-name').setValue('  Bologna Mobility  ')
-			await wrapper.find('#cz-session-title').setValue('Opening')
-			await wrapper.find('#cz-session-objective').setValue('Three proposals')
-			await wrapper.find('#cz-session-duration-1').setValue(0)
-			await wrapper.find('#cz-session-tables').setValue(5)
-			expect(createButton(wrapper).attributes('disabled')).toBeUndefined()
-
-			await createButton(wrapper).trigger('click')
-			await flushPromises()
-
-			expect(createSession).not.toHaveBeenCalled()
-			expect(createAssembly).toHaveBeenCalledWith({
-				name: 'Bologna Mobility',
-				description: '',
-				language: 'en',
-				recording_mode: 'orchestrated',
-				expected_participants: 50,
-				default_table_count: 5,
-				analysis_instructions: '',
-				rounds: [
-					{ title: 'Opening', question: 'Q1', objective: 'Three proposals', duration_minutes: 30 },
-					{ title: 'Session 2', question: 'Q2', objective: undefined, duration_minutes: 0 },
-				],
-				participant_consent: 'required',
-				zero_retention: false,
-				audio_retention_days: null,
-			})
-			expect(wrapper.emitted('created')?.[0]).toEqual([
-				'a1', [{ table_number: 1, url: 'u', qr_svg: '<svg/>' }],
-			])
-		})
-
-		it('removing the second session goes back to createSession', async () => {
-			const wrapper = await twoSessions()
-			await wrapper.find('[data-test="wizard-remove-session"]').trigger('click')
-
-			expect(wrapper.find('[data-test="wizard-multi"]').exists()).toBe(false)
-			expect(wrapper.find('h2').text()).toBe('Create a session')
-			createSession.mockResolvedValue({
-				session_id: 'r', container_id: 'c', question: 'Q1', objective: null,
-				recording_mode: 'orchestrated', table_count: 1, invites: [],
-			})
-			await submitButton(wrapper).trigger('click')
-			await flushPromises()
-			expect(createAssembly).not.toHaveBeenCalled()
-			expect(createSession.mock.calls[0][0]).toMatchObject({ question: 'Q1' })
-		})
-
-		describe('retention choice', () => {
-			async function ready() {
-				const wrapper = await twoSessions()
-				await wrapper.find('#cz-session-question-1').setValue('Q2')
-				await wrapper.find('#cz-event-name').setValue('Bologna Mobility')
-				return wrapper
-			}
-
-			it('defaults to the instance default, unselected audio_retention_days', async () => {
-				const wrapper = await ready()
-				await createButton(wrapper).trigger('click')
-				await flushPromises()
-				expect(createAssembly.mock.calls[0][0]).toMatchObject({ audio_retention_days: null, zero_retention: false })
-			})
-
-			it('sends the chosen number of days', async () => {
-				const wrapper = await ready()
-				const radios = wrapper.findAll('[data-test="retention"] input[type="radio"]')
-				await radios[1].setValue() // "days"
-				await wrapper.find('[data-test="retention"] input[type="number"]').setValue(45)
-				await createButton(wrapper).trigger('click')
-				await flushPromises()
-				expect(createAssembly.mock.calls[0][0]).toMatchObject({ audio_retention_days: 45, zero_retention: false })
-			})
-
-			it('sends zero retention and leaves audio_retention_days out of it', async () => {
-				const wrapper = await ready()
-				const radios = wrapper.findAll('[data-test="retention"] input[type="radio"]')
-				await radios[2].setValue() // "zero"
-				await createButton(wrapper).trigger('click')
-				await flushPromises()
-				const sent = createAssembly.mock.calls[0][0]
-				expect(sent.zero_retention).toBe(true)
-				expect(sent.audio_retention_days).toBeUndefined()
-			})
-		})
+	it('allows standalone creation when the optional Polis check fails', async () => {
+		getProviders.mockRejectedValue(new Error('offline'))
+		const wrapper = await ready()
+		expect(wrapper.text()).toContain('You can still create a standalone assembly')
+		await submitButton(wrapper).trigger('click')
+		await flushPromises()
+		expect(createAssembly).toHaveBeenCalledOnce()
 	})
 })

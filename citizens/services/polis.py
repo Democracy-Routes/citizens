@@ -130,7 +130,7 @@ class _ConsensusEntry(_ResultModel):
     n_success: int = Field(ge=0)
     n_trials: int = Field(ge=0)
     p_success: float | None = Field(ge=0, le=1)
-    p_test: float | None = Field(ge=0, le=1)
+    p_test: float | None
 
 
 class _Representative(_ResultModel):
@@ -138,7 +138,7 @@ class _Representative(_ResultModel):
     n_success: int = Field(ge=0)
     n_trials: int = Field(ge=0)
     p_success: float | None = Field(ge=0, le=1)
-    p_test: float | None = Field(ge=0, le=1)
+    p_test: float | None
     repness: float | None
     repness_test: float | None
     best_agree: bool

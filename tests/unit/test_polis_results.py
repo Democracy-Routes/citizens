@@ -69,6 +69,36 @@ def test_validates_the_actual_versioned_contract():
     assert content["groups"][0]["statements"][1]["representative"]["direction"] == "agree"
 
 
+@pytest.mark.parametrize("value", [2, 2.449489742783178, 1.6666666666666667, -1.25, None])
+def test_p_test_accepts_the_finite_z_statistic_domain_and_null(value):
+    body = result_payload()
+    body["groups"][0]["statements"][1]["representative"]["p_test"] = value
+    body["consensus"]["agree"][0]["p_test"] = value
+    result = polis.validate_results(body, "conv-1", 200)
+    assert result.groups[0].statements[1].representative.p_test == value
+    assert result.consensus.agree[0].p_test == value
+
+
+@pytest.mark.parametrize("value", [float("inf"), float("-inf"), float("nan")])
+def test_p_test_rejects_non_finite_values(value):
+    body = result_payload()
+    body["groups"][0]["statements"][1]["representative"]["p_test"] = value
+    body["consensus"]["agree"][0]["p_test"] = value
+    with pytest.raises(polis.PolisError) as caught:
+        polis.validate_results(body, "conv-1", 200)
+    assert caught.value.permanent is True
+
+
+@pytest.mark.parametrize("value", [-0.01, 1.01])
+def test_p_success_remains_a_probability(value):
+    body = result_payload()
+    body["groups"][0]["statements"][1]["representative"]["p_success"] = value
+    body["consensus"]["agree"][0]["p_success"] = value
+    with pytest.raises(polis.PolisError) as caught:
+        polis.validate_results(body, "conv-1", 200)
+    assert caught.value.permanent is True
+
+
 @pytest.mark.parametrize("mutation", [
     lambda body: body.update(schema="citizens.polis-results/2"),
     lambda body: body.update(unexpected=True),

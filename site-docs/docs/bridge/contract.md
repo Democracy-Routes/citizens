@@ -162,8 +162,9 @@ Missing and cross-owner conversations both return 404. The versioned response is
 }
 ```
 
-All fields shown are required; nullable numeric fields may be null. `votes` and statement counts use each voter's latest vote.
-Group counts cover only voters included in the math. `consensus` contains Polis's selected statements and their statistics. Each
+All fields shown are required; nullable numeric fields may be null. `p_success` is a probability between 0 and 1. `p_test` is
+Polis's z-statistic, not a probability: any finite positive or negative value is valid, including values greater than 1. `votes`
+and statement counts use each voter's latest vote. Group counts cover only voters included in the math. `consensus` contains Polis's selected statements and their statistics. Each
 group covers every exported statement; `representative` is null unless Polis selected it for that group. The response contains no
 individual votes, participant/user ids, xids, cookies, raw matrices or participant-cluster mapping.
 

@@ -334,7 +334,7 @@ def test_a_person_who_changed_their_mind_lifts_the_block_and_the_register_keeps_
     # a stale notice is refused here too
     stale = client.post(
         f"/api/v1/public/recorder/participants/{bruno['participant']['id']}/consent", headers=table1,
-        json={"notice_hash": "0" * 64, "recording_consent": True},
+        json={"notice_hash": "0" * 64, "recording_consent": True, "notice_read": True},
     )
     assert stale.status_code == 409 and stale.json()["detail"]["code"] == "NOTICE_CHANGED"
 

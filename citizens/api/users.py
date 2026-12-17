@@ -109,6 +109,7 @@ def update_user(user_id: str, data: UserUpdate, user: AdminUser, session: DB):
                     raise HTTPException(status_code=422, detail="That email address is already used")
             account.email = email
             account.email_verified_at = None
+            accounts.invalidate_tokens(session, account)
     if data.role is not None:
         if data.role != account.role:
             accounts.bump_sessions(account)

@@ -353,3 +353,33 @@ def test_a_role_change_ends_that_users_cookie(app):
     assert changed.status_code == 200, changed.text
     app.cookies.clear()
     assert app.get("/api/v1/auth/me", cookies={COOKIE_NAME: bruno_cookie}).status_code == 401
+
+
+def test_email_change_invalidates_old_mailbox_links(app):
+    _create("root", "admin")
+    _login(app, "root")
+    created = app.post("/api/v1/admin/users", headers=CLIENT, json={
+        "username": "recovery-user", "display_name": "Recovery", "role": "organizer",
+        "language": "en", "email": "old@example.org",
+    })
+    user_id = created.json()["id"]
+    with session_scope() as session:
+        user = session.get(AppUser, user_id)
+        invite = accounts.issue_token(session, user, "invite")
+        reset = accounts.issue_token(session, user, "reset")
+        old_invite = accounts.token_for_mail(session, invite.id)[2]
+        old_reset = accounts.token_for_mail(session, reset.id)[2]
+
+    changed = app.put(f"/api/v1/admin/users/{user_id}", headers=CLIENT, json={
+        "email": "new@example.org",
+    })
+    assert changed.status_code == 200
+    with session_scope() as session:
+        user = session.get(AppUser, user_id)
+        assert accounts.consume_token(session, old_invite, "invite") is None
+        assert accounts.consume_token(session, old_reset, "reset") is None
+        assert user.email == "new@example.org" and user.email_verified_at is None
+        fresh = accounts.issue_token(session, user, "invite")
+        raw = accounts.token_for_mail(session, fresh.id)[2]
+        assert accounts.consume_token(session, raw, "invite").id == user_id
+        assert user.email_verified_at is not None

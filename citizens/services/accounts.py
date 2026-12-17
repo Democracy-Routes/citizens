@@ -147,6 +147,7 @@ def set_password(session: Session, user: AppUser, password: str) -> None:
         raise AccountError(problem)
     user.password_hash = hash_password(password)
     bump_sessions(user)
+    invalidate_tokens(session, user)
     session.flush()
 
 
@@ -171,19 +172,24 @@ def _hash(raw: str) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
+def invalidate_tokens(session: Session, user: AppUser, kind: str | None = None) -> None:
+    query = select(AccountToken).where(
+        AccountToken.user_id == user.id, AccountToken.used_at.is_(None)
+    )
+    if kind is not None:
+        query = query.where(AccountToken.kind == kind)
+    for old in session.scalars(query):
+        old.used_at = utcnow()
+        old.token_encrypted = None
+
+
 def issue_token(session: Session, user: AppUser, kind: str) -> AccountToken:
     """A fresh invitation or reset link for `user`; any earlier unused one
     of the same kind stops working. The raw token exists only encrypted,
     for the mail job to read once (token_for_mail)."""
     if kind not in TOKEN_KINDS:
         raise AccountError(f"Unknown token kind {kind}")
-    for old in session.scalars(
-        select(AccountToken).where(
-            AccountToken.user_id == user.id, AccountToken.kind == kind, AccountToken.used_at.is_(None)
-        )
-    ):
-        old.used_at = utcnow()
-        old.token_encrypted = None
+    invalidate_tokens(session, user, kind)
     raw = secrets.token_urlsafe(32)
     token = AccountToken(
         user_id=user.id,

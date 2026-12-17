@@ -87,11 +87,11 @@ beforeEach(() => saveBlob.mockReset().mockResolvedValue('downloaded'))
 
 describe('the recovered audio filename', () => {
 	it('names the table the audio was recorded at, not the one in use now', async () => {
-		expect(await save(recording({ tableNumber: 3 }))).toBe('citizens-table-3-rec-1-recovered.webm')
+		expect(await save(recording({ tableNumber: 3 }))).toBe('citizens-table-3-rec-1-recovered.zip')
 	})
 
 	it('does not guess the table for audio stored before the field was written', async () => {
 		// records written by an older build all carry 0
-		expect(await save(recording({ tableNumber: 0 }))).toBe('citizens-table-—-rec-1-recovered.webm')
+		expect(await save(recording({ tableNumber: 0 }))).toBe('citizens-table-—-rec-1-recovered.zip')
 	})
 })

@@ -13,6 +13,7 @@ import { isGoneError, isTransientError, MicrophoneError } from './errors'
 import { idb, type StoredRecording } from './idb'
 import { clientLog, ship } from './logger'
 import { sha256Blob, sha256Hex } from './sha'
+import { buildEmergencyArchive } from './emergencyExport'
 import { transferChunk } from './transfer'
 import { wakeLockHeld } from './useWakeLock'
 import { t } from '../i18n'
@@ -1266,6 +1267,33 @@ export class RecorderEngine {
 		for (const [seq, blob] of this.unsavedChunks) pieces.set(seq, blob)
 		const type = chunks[0]?.blob.type || this.unsavedChunks.values().next().value?.type || 'audio/webm'
 		return new Blob([...pieces].sort(([a], [b]) => a - b).map(([, blob]) => blob), { type })
+	}
+
+	async localAudioArchive() {
+		let chunks: Awaited<ReturnType<typeof idb.chunksFor>> = []
+		let storageReadFailed = false
+		try {
+			chunks = await idb.chunksFor(this.state.recordingId)
+		} catch {
+			storageReadFailed = true
+		}
+		let recording: StoredRecording = {
+			recordingId: this.state.recordingId,
+			assemblyId: this.assemblyId,
+			roundId: '', tableNumber: 0, mimeType: this.mimeType,
+			startedAt: this.state.startedAt, finishedAt: null,
+			totalChunks: this.totalChunks, serverComplete: false, captureIncomplete: true,
+		}
+		try {
+			const stored = (await idb.getRecordings()).find((r) => r.recordingId === this.state.recordingId)
+			if (stored) recording = { ...stored }
+		} catch {
+			storageReadFailed = true
+		}
+		if (storageReadFailed) recording.captureIncomplete = true
+		const archive = await buildEmergencyArchive(chunks, this.unsavedChunks, recording, storageReadFailed)
+		archive.filename = `citizens-${this.state.recordingId}-recovery.zip`
+		return archive
 	}
 }
 

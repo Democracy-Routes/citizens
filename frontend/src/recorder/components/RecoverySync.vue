@@ -6,7 +6,8 @@ import { useI18n } from 'vue-i18n'
 import type { JoinResult } from '../api'
 import { RecorderEngine } from '../engine'
 import { idb, type StoredRecording } from '../idb'
-import { audioExtension, saveLocalAudio, saveNoteKey, type LocalAudio } from '../saveAudio'
+import { saveLocalAudio, saveNoteKey, type LocalAudio } from '../saveAudio'
+import { buildEmergencyArchive } from '../emergencyExport'
 import { useWakeLock } from '../useWakeLock'
 
 const props = defineProps<{ session: JoinResult | null; recording: StoredRecording }>()
@@ -39,30 +40,14 @@ async function recheck(): Promise<void> {
 const confirmDelete = ref(false)
 const downloadNote = ref('')
 
-// The file is assembled when the screen appears, not when the button is
-// tapped: on iPhone the share sheet needs the tap's own activation, and
-// reading a whole round back out of IndexedDB is not instant.
-let preparedAudio: Promise<LocalAudio> | null = null
-
-function prepareAudio(): Promise<LocalAudio> {
-	preparedAudio = (async () => {
-		const chunks = await idb.chunksFor(props.recording.recordingId)
-		chunks.sort((a, b) => a.seq - b.seq)
-		const mime = props.recording.mimeType || 'audio/webm'
-		// Never guess ownership from the current session. Include the recording
-		// id so downloading two rounds does not give them indistinguishable names.
-		return {
-			blob: new Blob(chunks.map((c) => c.blob), { type: mime.split(';')[0] }),
-			filename: `citizens-table-${table.value}-${props.recording.recordingId}-recovered.${audioExtension(mime)}`,
-			chunks: chunks.length,
-		}
-	})()
-	preparedAudio.catch(() => undefined)
-	return preparedAudio
+async function prepareAudio(): Promise<LocalAudio> {
+	const chunks = await idb.chunksFor(props.recording.recordingId)
+	const archive = await buildEmergencyArchive(chunks, new Map(), props.recording)
+	archive.filename = `citizens-table-${table.value}-${props.recording.recordingId}-recovered.zip`
+	return archive
 }
 
 onMounted(async () => {
-	void prepareAudio()
 	try {
 		if (canSync.value && props.session) {
 			await engine.resumeSync(props.session.session_token, props.recording)
@@ -87,7 +72,7 @@ onBeforeUnmount(() => engine.stop())
 async function downloadAudio(): Promise<void> {
 	let audio: LocalAudio
 	try {
-		audio = await (preparedAudio ?? prepareAudio())
+		audio = await prepareAudio()
 	} catch {
 		downloadNote.value = t('recorder.recovery.saveFailed')
 		return

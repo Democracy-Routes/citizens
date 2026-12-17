@@ -25,7 +25,7 @@ import {
 	type RecorderStatus,
 	type RoundInfo,
 } from '../api'
-import { audioExtension, saveLocalAudio, saveNoteKey, type LocalAudio } from '../saveAudio'
+import { saveLocalAudio, saveNoteKey, type LocalAudio } from '../saveAudio'
 import { captionFooter, updateHistory, type CaptionFooter, type CaptionHistory } from '../captionState'
 import AddDeviceQr from './AddDeviceQr.vue'
 import BatteryHandover from './BatteryHandover.vue'
@@ -259,33 +259,10 @@ function beginReportAutoOpen(): void {
 const qbarOpen = ref(false)
 const techOpen = ref(false)
 const saveNote = ref('')
-// Assembled when the failed screen appears rather than on the tap: on iPhone
-// the share sheet needs the tap's own activation. The storage-error banner
-// shows mid-recording, while chunks are still being added, so that path
-// builds the file fresh.
-let preparedAudio: Promise<LocalAudio> | null = null
-
-function prepareLocalAudio(): Promise<LocalAudio> {
-	preparedAudio = engine.localAudio().then((blob) => ({
-		blob,
-		filename: `citizens-${state.recordingId}.${audioExtension(blob.type)}`,
-		chunks: state.localChunks,
-	}))
-	preparedAudio.catch(() => undefined)
-	return preparedAudio
-}
-
-watch(
-	() => state.phase,
-	(phase) => {
-		if (phase === 'failed') void prepareLocalAudio()
-	},
-)
-
 async function downloadLocal(): Promise<void> {
 	let audio: LocalAudio
 	try {
-		audio = await (state.phase === 'failed' && preparedAudio ? preparedAudio : prepareLocalAudio())
+		audio = await engine.localAudioArchive()
 	} catch {
 		saveNote.value = t('recorder.recovery.saveFailed')
 		return

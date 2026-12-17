@@ -12,7 +12,7 @@
 import { flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import RecoverySync from '../../frontend/src/recorder/components/RecoverySync.vue'
-import type { StoredRecording } from '../../frontend/src/recorder/idb'
+import { idb, type StoredRecording } from '../../frontend/src/recorder/idb'
 import { mountWithI18n } from './support/mount'
 
 const saveBlob = vi.fn()
@@ -77,7 +77,28 @@ async function tapSave() {
 beforeEach(() => {
 	saveBlob.mockReset()
 	clientLog.mockReset()
+	vi.mocked(idb.chunksFor).mockResolvedValue([
+		{ seq: 1, blob: new Blob(['b']) },
+		{ seq: 0, blob: new Blob(['a']) },
+	] as never)
 })
+
+async function archiveEntries(blob: Blob): Promise<Map<string, Uint8Array>> {
+	const bytes = new Uint8Array(await blob.arrayBuffer())
+	const view = new DataView(bytes.buffer)
+	const entries = new Map<string, Uint8Array>()
+	let offset = 0
+	while (view.getUint32(offset, true) === 0x04034b50) {
+		const size = view.getUint32(offset + 18, true)
+		const nameLength = view.getUint16(offset + 26, true)
+		const extraLength = view.getUint16(offset + 28, true)
+		const name = new TextDecoder().decode(bytes.slice(offset + 30, offset + 30 + nameLength))
+		const start = offset + 30 + nameLength + extraLength
+		entries.set(name, bytes.slice(start, start + size))
+		offset = start + size
+	}
+	return entries
+}
 
 describe('saving recovered audio', () => {
 	it('says the file was saved when the share sheet took it', async () => {
@@ -113,19 +134,40 @@ describe('saving recovered audio', () => {
 		expect(clientLog).toHaveBeenCalledWith('error', 'audio_save_failed', expect.objectContaining({ name: 'NotAllowedError' }))
 	})
 
-	it('hands the share sheet the chunks in order, as one mp4 file named after the table', async () => {
+	it('hands the share sheet the original chunks in an ordered recovery archive', async () => {
 		saveBlob.mockResolvedValue('shared')
 
 		await tapSave()
 
 		const [blob, filename] = saveBlob.mock.calls[0] as [Blob, string]
-		expect(filename).toBe('citizens-table-3-rec-1-recovered.m4a')
-		expect(blob.type).toBe('audio/mp4')
-		expect(await blob.text()).toBe('ab')
+		expect(filename).toBe('citizens-table-3-rec-1-recovered.zip')
+		expect(blob.type).toBe('application/zip')
+		const entries = await archiveEntries(blob)
+		const audio = [...entries.entries()].filter(([name]) => name.startsWith('segments/'))
+		expect(audio.map(([, bytes]) => new TextDecoder().decode(bytes))).toEqual(['a', 'b'])
+		const manifest = JSON.parse(new TextDecoder().decode(entries.get('manifest.json')))
+		expect(manifest.complete).toBe(false)
+		expect(manifest.segments.map((segment: { sequence: number }) => segment.sequence)).toEqual([0, 1])
 		expect(clientLog).toHaveBeenCalledWith(
 			'info',
 			'audio_save_requested',
 			expect.objectContaining({ chunks: 2, share: true }),
 		)
+	})
+
+	it('includes audio committed after the recovery screen appeared', async () => {
+		const chunks = [{ seq: 0, blob: new Blob(['A']) }]
+		vi.mocked(idb.chunksFor).mockImplementation(async () => [...chunks] as never)
+		saveBlob.mockResolvedValue('downloaded')
+		const wrapper = mountWithI18n(RecoverySync, { props: { session: null, recording: RECORDING } })
+		await flushPromises()
+		chunks.push({ seq: 1, blob: new Blob(['B']) })
+
+		await wrapper.findAll('button').find((button) => /download audio/i.test(button.text()))!.trigger('click')
+		await flushPromises()
+
+		const entries = await archiveEntries(saveBlob.mock.calls[0][0] as Blob)
+		const audio = [...entries.entries()].filter(([name]) => name.startsWith('segments/'))
+		expect(audio.map(([, bytes]) => new TextDecoder().decode(bytes))).toEqual(['A', 'B'])
 	})
 })

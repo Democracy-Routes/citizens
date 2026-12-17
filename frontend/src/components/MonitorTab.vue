@@ -1113,7 +1113,7 @@ function pendingChunks(table: MonitorTable): number {
 							<ul v-if="table.recorders?.length" class="cz-recrows" data-test="recorder-rows">
 								<li
 									v-for="recorder in table.recorders"
-									:key="'row-' + recorder.slot"
+									:key="'row-' + (recorder.session_id ?? recorder.slot)"
 									class="cz-recrow"
 									:class="{ 'cz-recrow--bad': recorderRow(recorder).bad, 'cz-recrow--finished': recorderRow(recorder).finished }"
 									data-test="recorder-row">
@@ -1140,7 +1140,7 @@ function pendingChunks(table: MonitorTable): number {
 							</ul>
 							<!-- advanced: the heartbeat facts behind the pills, per recorder -->
 							<ul v-if="advanced && table.recorders?.length" class="cz-diag" data-test="diagnostics">
-								<li v-for="recorder in table.recorders" :key="recorder.slot">
+								<li v-for="recorder in table.recorders" :key="recorder.session_id ?? recorder.slot">
 									<strong>{{ recorder.label }}</strong> {{ recorderFacts(recorder) }}
 								</li>
 							</ul>

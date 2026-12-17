@@ -516,12 +516,13 @@ export interface MonitorTable {
 		error_code: string
 		job?: JobInfo | null
 	} | null
-	/** Every recorder of the table, one per slot (A, B, …): the newest phone in
-	 * that slot and its newest recording of this round. `device` and
+	/** Every active recorder session; superseded phones collapse to the newest.
+	 * `device` and
 	 * `recording` above keep describing the newest phone and recording overall;
 	 * absent from a server older than 0.7. */
 	recorders?: Array<{
 		slot: number
+		session_id?: string
 		label: string
 		connected: boolean
 		seconds_since_contact: number | null

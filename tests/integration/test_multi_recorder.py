@@ -259,3 +259,41 @@ def test_one_device_cannot_mutate_a_sibling_recording(client):
     with session_scope() as session:
         assert session.get(Recording, rec_a).received_chunks == 1
         assert session.get(Recording, rec_b).received_chunks == 1
+
+
+def test_shared_qr_devices_have_independent_monitor_identity_and_health(client):
+    assembly = client.post("/api/v1/assemblies", json={
+        "name": "TEST shared QR redundancy", "default_table_count": 1,
+        "recording_mode": "plenary",
+        "rounds": [{"title": "R1", "question": "Q", "duration_minutes": 30}],
+    }).json()
+    round_id = assembly["rounds"][0]["id"]
+    client.post(f"/api/v1/rounds/{round_id}/start")
+    _, phone_a = _join(client, assembly["invites"][0]["url"], "10.6.2.1")
+    _, phone_b = _join(client, assembly["invites"][0]["url"], "10.6.2.2")
+    rec_a = _start(client, phone_a, round_id).json()["recording_id"]
+    rec_b = _start(client, phone_b, round_id).json()["recording_id"]
+
+    monitor = client.get(f"/api/v1/rounds/{round_id}/monitor").json()
+    table = monitor["tables"][0]
+    assert len(table["recorders"]) == 2
+    assert [row["label"] for row in table["recorders"]] == ["A1", "A2"]
+    assert len({row["session_id"] for row in table["recorders"]}) == 2
+    assert {row["recording"]["id"] for row in table["recorders"]} == {rec_a, rec_b}
+    assert table["local_recording_safe"] is False
+
+    for headers, recording_id in ((phone_a, rec_a), (phone_b, rec_b)):
+        assert client.post("/api/v1/public/recorder/heartbeat", headers=headers, json={
+            "recording_id": recording_id, "recording_active": True,
+            "storage_ok": True, "capture_ok": True,
+        }).status_code == 200
+    table = client.get(f"/api/v1/rounds/{round_id}/monitor").json()["tables"][0]
+    assert table["local_recording_safe"] is True
+
+    client.post("/api/v1/public/recorder/heartbeat", headers=phone_b, json={
+        "recording_id": rec_b, "recording_active": True,
+        "storage_ok": True, "capture_ok": False,
+    })
+    table = client.get(f"/api/v1/rounds/{round_id}/monitor").json()["tables"][0]
+    assert table["local_recording_safe"] is False
+    assert len(table["recorders"]) == 2

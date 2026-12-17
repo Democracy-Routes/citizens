@@ -67,8 +67,7 @@ def end_round(session: Session, round_: Round) -> Round:
 def _table_recorders(
     session: Session, round_: Round, table, recordings: list[Recording], now
 ) -> list[dict]:
-    """One entry per recorder slot at the table: the newest phone in that slot,
-    its liveness, and its newest recording of this round."""
+    """One entry per active recorder session, collapsing superseded phones."""
     sessions = list(
         session.execute(
             select(RecorderSession)
@@ -82,30 +81,40 @@ def _table_recorders(
     newest_by_slot: dict[int, RecorderSession] = {}
     for recorder_session in sessions:
         newest_by_slot.setdefault(recorder_session.slot, recorder_session)
-    slot_of_session = {s.id: s.slot for s in sessions}
-    recording_by_slot: dict[int, Recording] = {}
+    session_by_id = {s.id: s for s in sessions}
+    selected = {s.id: s for s in newest_by_slot.values()}
     for recording in recordings:  # newest first
-        slot = slot_of_session.get(recording.recorder_session_id or "", 1)
-        recording_by_slot.setdefault(slot, recording)
+        if recording.superseded_at is not None:
+            continue
+        recorder_session = session_by_id.get(recording.recorder_session_id or "")
+        if recorder_session is not None:
+            selected[recorder_session.id] = recorder_session
+    recording_by_session: dict[str, Recording] = {}
+    for recording in recordings:
+        if recording.recorder_session_id:
+            recording_by_session.setdefault(recording.recorder_session_id, recording)
     # the round is over: a recorder without a recording has nothing left to do
     round_over = round_.status not in ("NOT_STARTED", "ACTIVE")
+    slot_counts = {}
+    for recorder_session in selected.values():
+        slot_counts[recorder_session.slot] = slot_counts.get(recorder_session.slot, 0) + 1
+    slot_seen = {}
     recorders = []
-    for slot, recorder_session in sorted(newest_by_slot.items()):
-        finished = (
-            recording.state not in ("CREATED", "RECORDING")
-            if (recording := recording_by_slot.get(slot)) is not None
-            else round_over
-        )
+    for recorder_session in sorted(selected.values(), key=lambda item: (item.slot, item.created_at)):
+        slot = recorder_session.slot
+        slot_seen[slot] = slot_seen.get(slot, 0) + 1
+        recording = recording_by_session.get(recorder_session.id)
+        finished = recording.state not in ("CREATED", "RECORDING") if recording is not None else round_over
         age = (
             (now - recorder_session.last_status_at).total_seconds()
             if recorder_session.last_status_at is not None
             else None
         )
-        recording = recording_by_slot.get(slot)
         recorders.append(
             {
                 "slot": slot,
-                "label": slot_label(slot),
+                "session_id": recorder_session.id,
+                "label": slot_label(slot) + (str(slot_seen[slot]) if slot_counts[slot] > 1 else ""),
                 "connected": age is not None and age < STALE_HEARTBEAT_SECONDS,
                 "seconds_since_contact": int(age) if age is not None else None,
                 "status": json.loads(recorder_session.last_status_json or "{}"),
@@ -220,11 +229,23 @@ def round_monitor(session: Session, round_: Round) -> dict:
         )
         armed = bool(device["connected"] and device["status"].get("armed") is True)
         recorders = _table_recorders(session, round_, table, recordings, now)
+        active = [
+            row for row in recorders
+            if row["recording"] and row["recording"]["state"] == "RECORDING"
+        ]
+        if active:
+            local_safe = all(
+                row["connected"] and row["status"].get("storage_ok") is True
+                and row["status"].get("recording_active") is True
+                and row["status"].get("capture_ok") is True
+                for row in active
+            )
         live_source_slot = next(
             (r["slot"] for r in recorders if r["recording"] and r["recording"]["live_source"]), None
         )
         live_source_recording = next(
-            (r["recording"]["id"] for r in recorders if r["slot"] == live_source_slot), None
+            (r["recording"]["id"] for r in recorders
+             if r["recording"] and r["recording"]["live_source"]), None
         )
         # machine-readable "can this table record": status plus reason codes,
         # for an exception-first UI and an organizer's autopilot

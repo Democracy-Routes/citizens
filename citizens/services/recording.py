@@ -329,6 +329,8 @@ def _guard_one_recording_per_table(
         # found the manual Retry — and retention would eventually delete it.
         salvaged = salvage_total_chunks(session, existing)
         if salvaged > 0:
+            persist_segment_headers(session, existing)
+            existing.closed_by = "organizer"
             existing.total_chunks = salvaged
             transition(existing, "ASSEMBLING")
             enqueue_job(session, "ASSEMBLE_AUDIO", {"recording_id": existing.id})
@@ -457,6 +459,15 @@ def get_session_recording(
         or recording.assembly_id != recorder_session.assembly_id
         or recording.table_number != recorder_session.table_number
     ):
+        raise HTTPException(status_code=404, detail="Recording not found")
+    return recording
+
+
+def get_writer_recording(
+    session: Session, recorder_session: RecorderSession, recording_id: str
+) -> Recording:
+    recording = get_session_recording(session, recorder_session, recording_id)
+    if recording.recorder_session_id != recorder_session.id:
         raise HTTPException(status_code=404, detail="Recording not found")
     return recording
 

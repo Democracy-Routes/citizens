@@ -23,7 +23,7 @@ from citizens.services.assemblies import get_owned_assembly, get_owned_round
 from citizens.services.audit import record_audit_event
 from citizens.services.jobs import enqueue_job, has_live_job
 from citizens.services.live_captions import LIVE_CAPTIONS
-from citizens.services.recording import salvage_total_chunks
+from citizens.services.recording import persist_segment_headers, salvage_total_chunks
 from citizens.services.recording_states import transition
 from citizens.services.table_recordings import recording_slots, recordings_for_table, slot_label
 from citizens.storage.paths import device_log_path
@@ -233,6 +233,8 @@ def replace_device(recording_id: str, user: CurrentUser, session: DB):
     salvaged = salvage_total_chunks(session, recording)
     assembling = salvaged > 0
     if assembling:
+        persist_segment_headers(session, recording)
+        recording.closed_by = "organizer"
         recording.total_chunks = salvaged
         transition(recording, "ASSEMBLING")
         enqueue_job(session, "ASSEMBLE_AUDIO", {"recording_id": recording.id})
@@ -288,6 +290,8 @@ def retry_assembly(recording_id: str, user: CurrentUser, session: DB):
                 status_code=409,
                 detail="No audio reached the server for this recording; there is nothing to assemble",
             )
+        persist_segment_headers(session, recording)
+        recording.closed_by = "organizer"
         recording.total_chunks = salvaged
     if recording.state != "ASSEMBLING":
         transition(recording, "ASSEMBLING")

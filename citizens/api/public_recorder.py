@@ -261,7 +261,7 @@ def start(data: StartIn, recorder_session: RecorderSess, session: DB):
 
 @router.post("/recorder/recordings/{recording_id}/cancel-empty")
 def cancel_empty(recording_id: str, recorder_session: RecorderSess, session: DB):
-    recording = rec_svc.get_session_recording(session, recorder_session, recording_id)
+    recording = rec_svc.get_writer_recording(session, recorder_session, recording_id)
     if recording.recorder_session_id != recorder_session.id:
         raise HTTPException(status_code=404, detail="Recording not found")
     if (recording.state != "RECORDING" or recording.received_chunks != 0
@@ -355,7 +355,7 @@ async def upload_chunk(
     def _persist() -> tuple[dict, str, str, dict, str, bool, Path | None, str | None]:
         stt = live_stt_snapshot()
         recorder_session = _session_from_authorization(session, authorization)
-        recording = rec_svc.get_session_recording(session, recorder_session, recording_id)
+        recording = rec_svc.get_writer_recording(session, recorder_session, recording_id)
         receipt = rec_svc.duplicate_chunk_receipt(
             session, recording, sequence_number, x_chunk_segment, x_chunk_sha256
         )
@@ -435,7 +435,7 @@ async def upload_part(
     def persist() -> tuple[dict, str, str, dict, bool, Path | None, str | None, str]:
         stt = live_stt_snapshot()
         recorder_session = _session_from_authorization(session, authorization)
-        recording = rec_svc.get_session_recording(session, recorder_session, recording_id)
+        recording = rec_svc.get_writer_recording(session, recorder_session, recording_id)
         receipt = rec_svc.duplicate_chunk_receipt(
             session, recording, sequence_number, x_chunk_segment, x_chunk_sha256
         )
@@ -488,7 +488,7 @@ def finalize_uploaded_chunk(
 
     if not 0 <= x_chunk_segment <= rec_svc.MAX_SEGMENT_NUMBER:
         raise HTTPException(status_code=422, detail="Invalid segment number")
-    recording = rec_svc.get_session_recording(session, recorder_session, recording_id)
+    recording = rec_svc.get_writer_recording(session, recorder_session, recording_id)
     receipt = rec_svc.duplicate_chunk_receipt(
         session, recording, sequence_number, x_chunk_segment, ""
     )
@@ -510,7 +510,7 @@ class CompleteIn(BaseModel):
 def complete(
     recording_id: str, data: CompleteIn, recorder_session: RecorderSess, session: DB
 ):
-    recording = rec_svc.get_session_recording(session, recorder_session, recording_id)
+    recording = rec_svc.get_writer_recording(session, recorder_session, recording_id)
     if recording.continued_by_id:
         # the server finished this one; the phone's total counts the stream
         # it kept sending, which lives in the continuation

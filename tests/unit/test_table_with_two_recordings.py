@@ -324,3 +324,22 @@ def test_the_report_shows_one_summary_for_the_table(swapped_table, monkeypatch):
     summaries = [t["summary"] for t in tables if t["summary"]]
     assert len(summaries) == 1
     assert "night buses" in summaries[0]
+
+
+def test_redundant_side_by_side_phones_contribute_the_same_words_once(swapped_table, monkeypatch):
+    with session_scope() as session:
+        recordings = [session.get(Recording, swapped_table[f"recording_{index}"]) for index in (0, 1)]
+        started = utcnow()
+        for recording in recordings:
+            recording.superseded_at = None
+            recording.started_at = started
+            recording.ended_at = started + timedelta(seconds=5)
+        segments = list(session.execute(
+            select(TranscriptSegment).order_by(TranscriptSegment.id)
+        ).scalars())
+        for segment in segments:
+            segment.text = "We should widen the cycle lanes on Via Zamboni."
+
+    captured = _run_analysis(swapped_table, monkeypatch)
+
+    assert captured["prompt"].count("We should widen the cycle lanes") == 1

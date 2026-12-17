@@ -530,3 +530,21 @@ def test_a_rejoining_phone_salvages_what_it_already_sent(client):
             )
         ).scalars().all()
     assert jobs, "the rejoining phone's uploaded half must be queued for assembly"
+
+
+def test_replaced_phone_can_return_through_a_continuation(client, table_recording):
+    response = client.post(
+        f"/api/v1/recordings/{table_recording['recording_id']}/replace-device"
+    )
+    assert response.status_code == 200
+
+    late = _upload(client, table_recording["headers"], table_recording["recording_id"], 1)
+
+    assert late.status_code == 200, late.text
+    with session_scope() as session:
+        original = session.get(Recording, table_recording["recording_id"])
+        assert original.closed_by == "organizer"
+        assert original.continued_by_id is not None
+        continuation = session.get(Recording, original.continued_by_id)
+        assert continuation.recorder_session_id == original.recorder_session_id
+        assert continuation.received_chunks >= 1

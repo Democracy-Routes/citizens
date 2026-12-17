@@ -120,7 +120,7 @@ def sweep_superseded_partials() -> int:
     somebody found the manual Retry. Now every UPLOAD_INCOMPLETE recording
     with audio and half an hour of silence is assembled, whatever released it.
     """
-    from citizens.services.recording import salvage_total_chunks
+    from citizens.services.recording import persist_segment_headers, salvage_total_chunks
 
     cutoff = utcnow() - timedelta(minutes=SUPERSEDED_SALVAGE_MINUTES)
     salvaged = 0
@@ -141,6 +141,8 @@ def sweep_superseded_partials() -> int:
             total = salvage_total_chunks(session, recording)
             if total == 0:
                 continue
+            persist_segment_headers(session, recording)
+            recording.closed_by = "silence"
             recording.total_chunks = total
             transition(recording, "ASSEMBLING")
             enqueue_job(session, "ASSEMBLE_AUDIO", {"recording_id": recording.id})

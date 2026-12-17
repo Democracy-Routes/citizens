@@ -235,3 +235,27 @@ def _table_id(session, round_id):
 def _table_id_api(client, round_id):
     [table] = client.get(f"/api/v1/rounds/{round_id}/tables").json()
     return table["id"]
+
+
+def test_one_device_cannot_mutate_a_sibling_recording(client):
+    assembly = _assembly(client)
+    round_id = assembly["rounds"][0]["id"]
+    _, phone_a = _join(client, assembly["invites"][0]["url"], "10.6.1.1")
+    _, phone_b = _second_recorder(client, phone_a, "10.6.1.2")
+    rec_a = _start(client, phone_a, round_id).json()["recording_id"]
+    rec_b = _start(client, phone_b, round_id).json()["recording_id"]
+
+    assert _upload(client, phone_b, rec_a).status_code == 404
+    assert client.post(
+        f"/api/v1/public/recorder/recordings/{rec_a}/complete",
+        json={"total_chunks": 1}, headers=phone_b,
+    ).status_code == 404
+    assert client.post(
+        f"/api/v1/public/recorder/recordings/{rec_a}/cancel-empty", headers=phone_b,
+    ).status_code == 404
+
+    assert _upload(client, phone_a, rec_a).status_code == 200
+    assert _upload(client, phone_b, rec_b).status_code == 200
+    with session_scope() as session:
+        assert session.get(Recording, rec_a).received_chunks == 1
+        assert session.get(Recording, rec_b).received_chunks == 1

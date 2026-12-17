@@ -18,7 +18,7 @@ Everything Citizens stores lives under the ExApp's own persistent storage
 | Upload chunks | `recordings/` | **deleted automatically** once the assembled file is verified; `manifest.json` keeps each chunk's checksum as the audit trail |
 | Transcripts | `transcripts/` + database | segments and words, with speaker labels |
 | Live captions | `live_captions/` | what a caption session heard, written when it ends; becomes the transcript when final transcription is off |
-| Findings and reports | database | AI drafts plus review decisions; in a Record now session the approval is automatic (`reviewed_by = system:auto`) and the report says so |
+| Findings and reports | database | AI drafts plus review decisions; Record now finalizes processing, but findings stay drafts and a person must approve and publish the report |
 | Device diagnostics | `logs/devices/` | phone-side event log, capped at 5 MB per session |
 | Application log | `logs/citizens.jsonl` | rotated, 10 MB × 5 |
 
@@ -36,9 +36,12 @@ performs no transcription and no analysis.
 
 * **Speech to text.** Deepgram and Mistral are hosted services: with those, the
   assembled audio of each recording is sent to the provider once. **Whisper**
-  works against any OpenAI-compatible endpoint, including one you run yourself,
-  and **Vosk** runs entirely offline (its built-in engine runs inside the app container, so speech stays on the server) — with either, audio never leaves your
-  infrastructure.
+  works against any OpenAI-compatible endpoint, including one you run yourself;
+  the configured endpoint determines whether audio leaves your infrastructure.
+  **Vosk** can run entirely offline when its built-in engine is selected. The
+  participant notice names the effective recipient. If an engine returns no
+  language, transcript text is used for language detection only when analysis
+  is explicitly enabled; with analysis disabled no model request is made.
 * **Analysis.** Only the *transcript text* is sent, never audio. Any
   OpenAI-compatible endpoint works, so this can also run on your own hardware.
 * **Polis.** When an organizer presses **Send to Polis**, the approved
@@ -57,6 +60,12 @@ performs no transcription and no analysis.
 The recorder tells each table which of these applies **before recording
 starts** — see "Consent" below.
 
+Record now closes and finalizes processing automatically, but it does not
+approve findings, publish a report, generate a Polis conversation or publish a
+voting link automatically. An organizer reviews drafts and deliberately
+publishes; withdrawing a report overrides automatic availability on every
+participant JSON/PDF route until deliberate republication.
+
 ## Retention
 
 * Raw audio retention is configurable in Settings as a number of days after an
@@ -74,7 +83,9 @@ starts** — see "Consent" below.
   undone**: the assembly can never be reopened afterwards, because there is
   no audio left to build anything from again. If the assembly was still being
   transcribed or analysed at closing time, zero retention runs as soon as
-  that finishes, not necessarily the instant you close it.
+  that finishes, not necessarily the instant you close it. Record now also
+  waits for human approval and publication, so an unreviewed session is not
+  deleted before its report can be reviewed.
 * **Audio that arrives after a recording has been closed is not lost
   (0.7).** A recording the server finished on a phone's behalf — because the
   phone sent nothing for five minutes, or because an organizer pressed
@@ -267,10 +278,9 @@ the table number, the model name and who it was delivered to
 table's phones. Thumbs up or down are stored as counts per intervention
 (`facilitator_feedback`), never as who tapped. The model and endpoint are
 the ones configured in Settings → AI facilitator, falling back to the
-analysis model; the consent notice's analysis provider therefore covers it
-when the two are the same service, and an administrator who points the
-facilitator at a different provider should name it in the organization
-data.
+analysis model only on the same origin. A distinct facilitator origin requires
+its own credential and is named separately in the participant notice, including
+the captions and facilitation context it receives.
 
 An assembly set to *Consent at the table: required* (the default for an
 organized assembly) records a table only once at least one person seated
@@ -282,9 +292,11 @@ falling back to the table the person registered at. The room procedure for
 a blocked table is to mark the refusing person **Moved to another table**
 (a table that is not recorded), on the table's phone or from the
 organizer's Participants tab; the table can then record. The rule is
-enforced where recording starts, not only on the phone. *Optional* (the
-default for a spontaneous Session) shows the notice and offers registration
-without blocking anything.
+enforced at recording start and on every subsequent upload, not only on the
+phone. *Optional* (the default for a spontaneous Session) leaves undecided
+people non-blocking, but an explicit refusal or withdrawal still stops the
+table's capture. Transcription and analysis refusals are checked again before
+queued or retried processing can call a provider.
 
 Every consent act is audited — `consent_changed` and `participant_moved`,
 alongside the existing `participant_registered`. A table's own phone can
@@ -294,8 +306,11 @@ anyone in the assembly. A closed assembly accepts no further consent acts.
 The lawful basis documented in [consent-form.md](consent-form.md) is explicit
 consent (GDPR Art. 6(1)(a) and Art. 9(2)(a)). Rights: erasing a participant
 from the Participants tab erases their consent record (cascade); the export
-carries every record and every notice text, so a subject-access request can
-be answered from the archive; withdrawal is handled through the contact on
+carries the latest act per participant and its referenced notice, not the full
+historical consent log, so an archive alone is not a complete subject-access
+record. Import preserves those restrictions and queues no destination
+processing automatically; missing legacy provenance imports as all-false and
+restricted. Withdrawal is handled through the contact on
 the notice — there is no self-service withdrawal yet, and a withdrawal does
 not undo processing already done. A person who registered on their own phone
 keeps a page showing their registration, their consent and, once published,

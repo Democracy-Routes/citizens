@@ -2,12 +2,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Record now sessions finish by themselves (0.9).
 
-A container made by Record now (`assemblies.auto_organized`) has no organizer
-at the keyboard. When nobody records any more the server closes it; once the
-round analysis has landed it approves every finding, freezes and publishes the
-report, and — with Polis configured — starts the statement seeds, whose job
-approves them and sends them on. The report says no person reviewed it
-(services/report._methodology_note).
+When nobody records any more the server closes a Record now container and
+finalizes its processing. Findings remain drafts; a person reviews and publishes
+the report and decides whether to use Polis. The report identifies automatic
+processing and its human-review state (services/report._methodology_note).
 
 Nothing here reads configuration: the callers pass `analysis_on` and `polis_on`
 from the config snapshot, read outside any transaction.

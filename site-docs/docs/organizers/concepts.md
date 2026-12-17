@@ -84,13 +84,12 @@ offers **Record another session**.
 
 Record now is the **self-organized** mode (0.9). When no phone at the session has recorded for
 the configured minutes (Settings → Organisation, default 10; a session with a single phone closes
-a minute after it finished), the server closes it, approves every finding once the analysis has
-run, freezes and publishes the report, and the phone opens it with its PDF. With Polis
-configured, the statements are then generated, approved and sent, and the voting QR appears on
-the phones. Phones that joined by code only stop their own recording; only the organizer account
-closes the session for everyone, and closing from the app first asks every phone still recording
-to finish. The report says that its findings were selected by the AI and not reviewed by a
-person. A Session is the organized-event mode and keeps human review.
+a minute after it finished), the server closes it and finalizes processing. Findings remain drafts:
+an organizer reviews and approves them, then explicitly publishes the report and its PDF. Statement
+generation, Polis delivery and poll publication are also manual. Phones that joined by code only
+stop their own recording; only the organizer account closes the session for everyone, and closing
+from the app first asks every phone still recording to finish. Withdrawing a published report
+removes it from participant JSON and PDF routes until deliberate republication.
 
 ## Findings and review
 

@@ -349,7 +349,7 @@ pre-0.7 round.
 
 A Record now container carries `assemblies.auto_organized` (migration 0044;
 `record_another` copies it, promoting the Session to a multi-session event
-clears it). It is the self-organized mode, so nothing waits for an organizer:
+clears it). Capture and processing are self-organized; publication waits for an organizer:
 
 - **Idle close.** The minute sweep (`services/auto_organized.sweep_idle_close`,
   registered in `jobs/sweep.run_sweeps`) closes an open auto-organized
@@ -365,23 +365,17 @@ clears it). It is the self-organized mode, so nothing waits for an organizer:
 - **Finalize.** `auto_organized.finalize_if_ready` runs at the end of
   `handle_analyze_round`, inside `close_assembly`, and from the sweep as a
   backstop (analysis off or failed). When the container is closed, nothing
-  is processing and every round's analysis is applied, it approves every
-  DRAFT finding (table and round scope, `reviewed_by="system:auto"`, through
-  `services/findings_review.approve_drafts`, the same function the bulk
-  approve route uses), snapshots the frozen report, sets
-  `report_published_at` and `auto_finalized_at`. Zero retention waits for
-  that stamp, so it never freezes an empty report. The report dict carries
-  `auto_generated` and its methodology note says the findings were selected
-  by the AI and not reviewed by a person; the human-review sentence is
-  printed only when a person approved something.
-- **Polis cycle.** When `polis_ready`, finalize enqueues `SEED_STATEMENTS`
-  with `automatic: true`; the seeds handler then approves every draft
-  statement (`seeds.approve_all`, actor `system:auto`) and enqueues
-  `PUSH_POLIS automatic`; the push handler, on success, sets
-  `polis_published_at`, which is what puts `poll_url` on the phones. The
-  Polis conversation description notes that no person reviewed the
-  statements. Config flags reach the sweep and the handlers from the config
-  snapshot, outside any transaction.
+  is processing and every round's analysis is applied, it snapshots the report
+  and sets `auto_finalized_at`. Findings remain DRAFT and the report is not
+  published. An organizer approves them through the ordinary review routes and
+  explicitly publishes; the publish route refuses drafts and refreshes the
+  frozen snapshot. Withdrawal is persisted by the audit trail and overrides
+  automatic availability until a newer deliberate publication.
+- **Polis cycle.** Automatic finalization does not enqueue statement generation
+  or publication. Those remain organizer-reviewed actions. The push handler
+  rejects stale jobs marked `automatic`, so an upgrade cannot publish a queued
+  conversation left by an older version. Zero retention waits for finalization,
+  human approval and publication before deleting the source material.
 
 ## Tables: number, colour, growth (0.7)
 

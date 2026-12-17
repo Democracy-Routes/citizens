@@ -4,6 +4,14 @@ All notable changes to Nextcloud Citizens.
 
 ## Unreleased (0.9)
 
+### Public Alpha stabilization (2026-12-17)
+
+- Recording completion is idempotent and monotonic; lost-acknowledgement replays resolve before continuations, returning replaced devices retain their audio, and emergency downloads preserve original segments in a checksummed ZIP with honest completeness metadata.
+- Local captures use no-overwrite writes, stale verification cannot delete a newer inventory, failed starts release the microphone, and recorder requests have bounded deadlines.
+- Multiple active devices have independent writer authorization and monitor identities. Overlapping transcripts are deduplicated before analysis; recovered partial coverage is disclosed in reports.
+- Record now finalizes processing without approving findings, publishing reports or sending Polis statements. Human approval and deliberate publication are required, and withdrawal overrides automatic availability.
+- Participant ownership, consent enforcement, import restrictions, account-link invalidation, provider-origin credential binding and audio/text deletion received targeted corrections and synthetic regression coverage.
+
 ### Security
 
 A security audit of this branch (2026-11-16) found one high, one medium and

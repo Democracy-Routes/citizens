@@ -17,6 +17,7 @@ from citizens.db.models.base import utcnow
 from citizens.db.models.recording import AudioChunk, AudioPart
 from citizens.logging_setup import get_logger
 from citizens.security.recorder_tokens import generate_token, hash_token
+from citizens.services import consent as consent_svc
 from citizens.services import invites as invite_svc
 from citizens.services import live_source, provider_config
 from citizens.services.audit import record_audit_event
@@ -407,11 +408,7 @@ def start_recording(
             status_code=409, detail="The facilitator has not started this round yet"
         )
 
-    # an assembly that requires individual consent records a table only once
-    # one registered person there has consented (services/consent.py) — the
-    # rule lives here, where recording starts, not only on the phone
-    from citizens.services import consent as consent_svc
-
+    # Consent is checked here, where recording starts, not only on the phone.
     consent_svc.guard_recording(session, round_.assembly, recorder_session.table_number, round_.id)
 
     # Plenary is the whole room recorded by many phones at once: several
@@ -490,6 +487,11 @@ def receive_chunk(
         raise HTTPException(status_code=422, detail="Invalid segment number")
     if recording.audio_deleted_at is not None:
         raise HTTPException(409, "Recording audio was deleted; keep the local copy")
+    assembly = session.get(Assembly, recording.assembly_id)
+    if assembly is not None:
+        consent_svc.guard_recording(
+            session, assembly, recording.table_number, recording.round_id
+        )
     if recording.state == "UPLOAD_INCOMPLETE":
         # we had given up on this table, and the phone came back — the whole
         # point of giving up being reversible

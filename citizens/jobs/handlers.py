@@ -4,6 +4,7 @@
 
 import json
 
+from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -22,6 +23,7 @@ from citizens.services.audio import (
     assemble_recording,
     reclaim_chunks,
 )
+from citizens.services import consent as consent_svc
 from citizens.services.audit import record_audit_event
 from citizens.services.jobs import enqueue_job, has_live_job
 from citizens.services.recording_states import transition
@@ -38,6 +40,13 @@ TRANSCRIPTION_ATTEMPTS = 8
 
 class PermanentJobError(Exception):
     """Raised when retrying cannot help; the job goes straight to FAILED."""
+
+
+def _guard_processing(session: Session, recording: Recording, purpose: str) -> None:
+    try:
+        consent_svc.guard_processing(session, recording, purpose)
+    except HTTPException as exc:
+        raise PermanentJobError(f"Participant refused or withdrew {purpose}") from exc
 
 
 class CapacityBusyError(Exception):
@@ -136,6 +145,11 @@ def _maybe_enqueue_transcription(session: Session, recording: Recording) -> None
     recording_id = recording.id
     if recording.transcript_deleted_at is not None:
         return
+    try:
+        consent_svc.guard_processing(recording, "transcription")
+    except HTTPException:
+        log.info("transcription_consent_refused", recording_id=recording_id)
+        return
     # Release the writer slot BEFORE the OCS round-trips: these are HTTPS calls
     # to Nextcloud, and holding the write transaction across them queued every
     # concurrent chunk upload behind busy_timeout (runner.py's contract).
@@ -172,6 +186,7 @@ def handle_transcribe_final(session: Session, payload: dict) -> None:
         raise PermanentJobError(f"Recording {payload['recording_id']} no longer exists")
     if recording.transcript_deleted_at is not None:
         raise PermanentJobError("Transcript was deliberately deleted")
+    _guard_processing(session, recording, "transcription")
     if recording.state == "TRANSCRIBED" and not payload.get("force"):
         _maybe_enqueue_analysis(session, recording)
         return
@@ -243,6 +258,7 @@ def handle_transcribe_from_live(session: Session, payload: dict) -> None:
         raise PermanentJobError(f"Recording {payload['recording_id']} no longer exists")
     if recording.transcript_deleted_at is not None:
         raise PermanentJobError("Transcript was deliberately deleted")
+    _guard_processing(session, recording, "transcription")
     if recording.state == "TRANSCRIBED" and not payload.get("force"):
         _maybe_enqueue_analysis(session, recording)
         return
@@ -343,6 +359,11 @@ def _maybe_enqueue_analysis(session: Session, recording: Recording) -> None:
     """Same contract as _maybe_enqueue_transcription: a failed config read is
     logged and left to the sweep, never fatal to the transcription job."""
     recording_id = recording.id
+    try:
+        consent_svc.guard_processing(recording, "analysis")
+    except HTTPException:
+        log.info("analysis_consent_refused", recording_id=recording_id)
+        return
     if _table_still_transcribing(session, recording):
         log.info("analysis_waiting_for_sibling", recording_id=recording_id)
         return
@@ -378,6 +399,7 @@ def handle_analyze_table(session: Session, payload: dict) -> None:
     recording = session.get(Recording, payload["recording_id"])
     if recording is None:
         raise PermanentJobError(f"Recording {payload['recording_id']} no longer exists")
+    _guard_processing(session, recording, "analysis")
     if recording.state == "READY_FOR_REVIEW" and not payload.get("force"):
         return
     if recording.state in ("TRANSCRIBED", "ANALYSIS_FAILED", "READY_FOR_REVIEW"):

@@ -140,6 +140,9 @@ def register(
     name = act.name.strip()
     if not name:
         raise HTTPException(status_code=422, detail="A name is required")
+    if any((act.recording_consent, act.transcription_consent, act.analysis_consent, act.publication_consent)) \
+            and not act.notice_read:
+        raise HTTPException(status_code=422, detail="Read the notice before consenting")
     if act.notice_hash != notice.hash:
         raise HTTPException(
             status_code=409,
@@ -438,9 +441,7 @@ def consent_by_table(session: Session, assembly: Assembly, round_id: str | None 
 def guard_recording(
     session: Session, assembly: Assembly, table_number: int, round_id: str | None = None
 ) -> None:
-    """The rule behind 'required', enforced where recording starts."""
-    if assembly.participant_consent != "required":
-        return
+    """Explicit refusals always block; required mode also needs an assent."""
     state = table_consent_state(session, assembly, table_number, round_id)
     if state["refusing"] > 0:
         raise HTTPException(
@@ -451,7 +452,7 @@ def guard_recording(
                            "mark them as moved to a table that is not recorded first",
             },
         )
-    if state["consenting"] == 0:
+    if assembly.participant_consent == "required" and state["consenting"] == 0:
         raise HTTPException(
             status_code=409,
             detail={
@@ -459,6 +460,31 @@ def guard_recording(
                 "message": "Register at least one participant who consents to recording first",
             },
         )
+
+
+def guard_processing(session: Session, recording: Recording, purpose: str) -> None:
+    """Apply the latest seated participants' choice before a processing stage."""
+    field = {
+        "transcription": "transcription_consent",
+        "analysis": "analysis_consent",
+    }.get(purpose)
+    if field is None:
+        raise ValueError(f"Unknown processing purpose {purpose}")
+    latest = latest_consents(session, recording.assembly_id)
+    for participant_id, number in _seats(
+        session, recording.assembly_id, recording.round_id
+    ).items():
+        if number != recording.table_number:
+            continue
+        consent = latest.get(participant_id)
+        if consent is not None and (consent.withdrawn_at is not None or not getattr(consent, field)):
+            raise HTTPException(
+                status_code=409,
+                detail={
+                    "code": "PROCESSING_REFUSED",
+                    "message": f"A participant refused or withdrew {purpose}; keep the source and stop processing",
+                },
+            )
 
 
 def quotations_withheld_tables(session: Session, assembly: Assembly, round_id: str) -> set[int]:
@@ -514,6 +540,9 @@ def act(
         raise HTTPException(status_code=409, detail="This assembly has been closed")
     if notice is None:
         notice = notice_for(assembly)
+    if notice_hash is not None and any((recording, transcription, analysis, publication)) \
+            and not notice_read:
+        raise HTTPException(status_code=422, detail="Read the notice before consenting")
     if notice_hash is not None and notice_hash != notice.hash:
         raise HTTPException(
             status_code=409,

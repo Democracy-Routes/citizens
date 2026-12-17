@@ -7,8 +7,9 @@ import time
 from datetime import timedelta
 
 import pytest
+from sqlalchemy import select
 
-from citizens.db.models import Recording
+from citizens.db.models import AppJob, Assembly, Recording
 from citizens.db.models.base import utcnow
 from citizens.db.session import session_scope
 from citizens.jobs import sweep
@@ -201,3 +202,25 @@ def test_cannot_cancel_a_recording_after_audio_arrives(audit_recorder, tmp_path)
     )
     assert response.status_code == 409
     assert status(audit_recorder)["state"] == "RECORDING"
+
+
+def test_zero_retention_settles_partial_audio_before_deletion(audit_recorder, tmp_path):
+    from citizens.services import zero_retention
+
+    assert upload(audit_recorder, 0, media(tmp_path, seconds=1)).status_code == 200
+    with session_scope() as session:
+        recording = session.get(Recording, audit_recorder["id"])
+        assembly = session.get(Assembly, recording.assembly_id)
+        recording.state = "UPLOAD_INCOMPLETE"
+        recording.superseded_at = utcnow()
+        assembly.zero_retention = True
+        assembly.closed_at = utcnow()
+
+        outcome = zero_retention.apply_if_ready(session, assembly)
+
+        assert outcome is None
+        assert recording.state == "ASSEMBLING"
+        assert recording.audio_deleted_at is None
+        assert recording.closed_by == "organizer"
+        jobs = list(session.execute(select(AppJob).where(AppJob.type == "ASSEMBLE_AUDIO")).scalars())
+        assert len(jobs) == 1

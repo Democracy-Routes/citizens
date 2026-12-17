@@ -353,7 +353,17 @@ def _maybe_enqueue_analysis(session: Session, recording: Recording) -> None:
     except Exception:
         log.warning("analysis_enqueue_deferred", recording_id=recording_id, exc_info=True)
         return
-    if ready and not has_live_job(session, "ANALYZE_TABLE", "recording_id", recording_id):
+    sibling_ids = session.execute(
+        select(Recording.id).where(
+            Recording.round_id == recording.round_id,
+            Recording.table_id == recording.table_id,
+        )
+    ).scalars()
+    job_running = any(
+        has_live_job(session, "ANALYZE_TABLE", "recording_id", sibling_id)
+        for sibling_id in sibling_ids
+    )
+    if ready and not job_running:
         payload: dict = {"recording_id": recording_id}
         if recording.continued_from_id is not None:
             # audio that came after a server-side close: the table's analysis

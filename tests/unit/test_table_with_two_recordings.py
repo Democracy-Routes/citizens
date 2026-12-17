@@ -343,3 +343,21 @@ def test_redundant_side_by_side_phones_contribute_the_same_words_once(swapped_ta
     captured = _run_analysis(swapped_table, monkeypatch)
 
     assert captured["prompt"].count("We should widen the cycle lanes") == 1
+
+
+def test_two_devices_finishing_together_queue_one_table_analysis(swapped_table, monkeypatch):
+    from citizens.db.models import AppJob
+    from citizens.jobs import handlers, runner
+
+    monkeypatch.setattr(runner, "_claim_next_job", lambda: None)
+    monkeypatch.setattr(handlers.analysis_svc, "analysis_ready", lambda _store: True)
+    with session_scope() as session:
+        first = session.get(Recording, swapped_table["recording_0"])
+        second = session.get(Recording, swapped_table["recording_1"])
+        handlers._maybe_enqueue_analysis(session, first)
+        handlers._maybe_enqueue_analysis(session, second)
+        jobs = list(session.execute(
+            select(AppJob).where(AppJob.type == "ANALYZE_TABLE")
+        ).scalars())
+
+    assert len(jobs) == 1

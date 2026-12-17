@@ -18,11 +18,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from citizens.config import get_settings
-from citizens.db.models import Assembly
+from citizens.db.models import Assembly, Recording
 from citizens.db.models.base import utcnow
 from citizens.logging_setup import get_logger
 from citizens.services.audit import record_audit_event
+from citizens.services.jobs import enqueue_job
 from citizens.services.processing import still_processing
+from citizens.services.recording_states import transition
 from citizens.storage.paths import exports_dir
 
 log = get_logger(__name__)
@@ -48,6 +50,32 @@ def apply_if_ready(session: Session, assembly: Assembly) -> dict | None:
     # before that would keep an empty one (the minute sweep retries)
     if assembly.auto_organized and assembly.auto_finalized_at is None:
         return None
+    partials = list(session.execute(
+        select(Recording).where(
+            Recording.assembly_id == assembly.id,
+            Recording.state == "UPLOAD_INCOMPLETE",
+            Recording.received_chunks > 0,
+            Recording.audio_deleted_at.is_(None),
+        )
+    ).scalars())
+    if partials:
+        from citizens.services.recording import persist_segment_headers, salvage_total_chunks
+
+        salvaging = False
+        for recording in partials:
+            total = salvage_total_chunks(session, recording)
+            if total == 0:
+                continue
+            persist_segment_headers(session, recording)
+            recording.closed_by = "organizer"
+            recording.total_chunks = total
+            transition(recording, "ASSEMBLING")
+            enqueue_job(session, "ASSEMBLE_AUDIO", {"recording_id": recording.id})
+            salvaging = True
+        if salvaging:
+            session.flush()
+            log.info("zero_retention_waiting", assembly_id=assembly.id, reason="partial audio salvage")
+            return None
     reason = still_processing(session, assembly)
     if reason is not None:
         log.info("zero_retention_waiting", assembly_id=assembly.id, reason=reason)

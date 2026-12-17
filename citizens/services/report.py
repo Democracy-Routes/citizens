@@ -263,6 +263,8 @@ def _methodology_note(
         parts.append(text(language, "analysis_models", models=models))
     if _has_live_transcript(session, assembly):
         parts.append(text(language, "live_transcript_note"))
+    if _has_interrupted_recording(session, assembly):
+        parts.append(text(language, "recording_interrupted_note"))
     if _has_replaced_device(session, assembly):
         parts.append(text(language, "device_replaced_note"))
     # individual consent recorded at the tables (0.7): say how many, so the
@@ -357,6 +359,15 @@ def _validation_payload(entry: dict | None, include_notes: bool) -> dict | None:
     if include_notes:
         payload["notes"] = list(entry["notes"])
     return payload
+
+
+def _has_interrupted_recording(session: Session, assembly: Assembly) -> bool:
+    return session.execute(
+        select(Recording.id).where(
+            Recording.assembly_id == assembly.id,
+            Recording.closed_by.is_not(None),
+        ).limit(1)
+    ).first() is not None
 
 
 def _has_replaced_device(session: Session, assembly: Assembly) -> bool:

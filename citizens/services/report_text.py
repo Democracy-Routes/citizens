@@ -104,6 +104,10 @@ CATALOGUE: dict[str, dict[str, str]] = {
             "speech the engine could not keep up with, so passages may be absent or "
             "less accurate than the audio itself."
         ),
+        "recording_interrupted_note": (
+            "At least one recording was interrupted or closed before the device confirmed "
+            "completion. The available audio was recovered and processed; coverage may be incomplete."
+        ),
         "device_replaced_note": (
             "At least one table's phone stopped working during a round and the "
             "discussion continued on another device. Both parts were transcribed and "
@@ -295,6 +299,11 @@ CATALOGUE: dict[str, dict[str, str]] = {
         "comparison_col_largest": "Quota maggiore",
         "comparison_col_smallest": "Quota minore",
         "comparison_col_ratio": "Rapporto",
+        "recording_interrupted_note": (
+            "Almeno una registrazione è stata interrotta o chiusa prima che il dispositivo "
+            "confermasse il completamento. L'audio disponibile è stato recuperato ed elaborato; "
+            "la copertura può essere incompleta."
+        ),
         "device_replaced_note": (
             "Il telefono di almeno un tavolo ha smesso di funzionare durante un turno e "
             "la discussione è proseguita su un altro dispositivo. Entrambe le parti sono "
@@ -431,6 +440,11 @@ CATALOGUE: dict[str, dict[str, str]] = {
             "der vollständigen Aufnahmen. Untertitel entstehen unter Zeitdruck und können Gesprochenes "
             "auslassen, dem die Engine nicht folgen konnte; daher können Passagen fehlen oder "
             "weniger genau sein als der Ton selbst."
+        ),
+        "recording_interrupted_note": (
+            "Mindestens eine Aufnahme wurde unterbrochen oder geschlossen, bevor das Gerät den "
+            "Abschluss bestätigte. Die verfügbaren Audiodaten wurden wiederhergestellt und "
+            "verarbeitet; die Abdeckung kann unvollständig sein."
         ),
         "device_replaced_note": (
             "Das Telefon mindestens eines Tisches fiel während einer Runde aus, und die Diskussion "
@@ -596,6 +610,11 @@ CATALOGUE: dict[str, dict[str, str]] = {
             "manquer des paroles que le moteur n'a pas pu suivre ; des passages peuvent donc "
             "être absents ou moins exacts que le son lui-même."
         ),
+        "recording_interrupted_note": (
+            "Au moins un enregistrement a été interrompu ou clôturé avant que l'appareil ne "
+            "confirme son achèvement. L'audio disponible a été récupéré et traité ; la couverture "
+            "peut être incomplète."
+        ),
         "device_replaced_note": (
             "Le téléphone d'au moins une table a cessé de fonctionner pendant un tour et la "
             "discussion s'est poursuivie sur un autre appareil. Les deux parties ont été "
@@ -754,6 +773,11 @@ CATALOGUE: dict[str, dict[str, str]] = {
             "grabaciones completas. Los subtítulos se generan con presión de tiempo y pueden "
             "omitir habla que el motor no logró seguir, por lo que algunos pasajes pueden faltar "
             "o ser menos precisos que el propio audio."
+        ),
+        "recording_interrupted_note": (
+            "Al menos una grabación se interrumpió o se cerró antes de que el dispositivo "
+            "confirmara su finalización. El audio disponible se recuperó y se procesó; la "
+            "cobertura puede estar incompleta."
         ),
         "device_replaced_note": (
             "El teléfono de al menos una mesa dejó de funcionar durante una ronda y la discusión "

@@ -361,3 +361,17 @@ def test_two_devices_finishing_together_queue_one_table_analysis(swapped_table, 
         ).scalars())
 
     assert len(jobs) == 1
+
+
+def test_report_marks_recovered_partial_coverage(swapped_table):
+    from citizens.services.report_text import text
+
+    with session_scope() as session:
+        recording = session.get(Recording, swapped_table["recording_0"])
+        recording.superseded_at = None
+        recording.closed_by = "silence"
+        assembly = session.get(Assembly, swapped_table["assembly_id"])
+        report = report_svc.build_report(session, assembly)
+
+    assert text("en", "recording_interrupted_note") in report["methodology_note"]
+    assert report_svc.DEVICE_REPLACED_NOTE.strip() not in report["methodology_note"]

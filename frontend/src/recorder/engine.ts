@@ -181,6 +181,7 @@ export class RecorderEngine {
 	private totalChunks: number | null = null
 	// serializes async chunk persistence so sequence order matches event order
 	private chunkPipeline: Promise<void> = Promise.resolve()
+	private pendingStops = new Set<Promise<void>>()
 	private uploaderActive = false
 	private stopRequested = false
 	/** Capture was abandoned (screen left, purge) — tear down, do not upload. */
@@ -262,9 +263,7 @@ export class RecorderEngine {
 		this.stream = stream
 		this.mediaRecorder = recorder
 		recorder.ondataavailable = (event: BlobEvent) => {
-			// A timed-out stop is already marked incomplete: keep any late final
-			// blob for local recovery instead of discarding the only remaining copy.
-			if ((this.totalChunks !== null && !this.stopOutcomeUncertain) || !event.data || event.data.size === 0) return
+			if (!event.data || event.data.size === 0) return
 			this.lastChunkAt = Date.now()
 			if (document.visibilityState === 'hidden') this.chunksWhileHidden += 1
 			this.enqueueChunk(event.data, segment)
@@ -299,22 +298,23 @@ export class RecorderEngine {
 		this.state.startedAt = recording.startedAt
 		const chunks = await idb.chunksFor(recording.recordingId)
 		this.seq = chunks.length === 0 ? 0 : Math.max(...chunks.map((c) => c.seq)) + 1
-		this.totalChunks = recording.totalChunks ?? this.seq
+		this.totalChunks = recording.totalChunks
 		this.state.localChunks = chunks.length
 		this.state.ackedChunks = chunks.filter((c) => c.acked).length
-		this.state.phase = 'syncing'
+		this.state.phase = this.stopOutcomeUncertain || this.totalChunks === null ? 'failed' : 'syncing'
+		if (this.state.phase === 'failed') this.state.error = t('recorder.safety.incomplete')
 		clientLog('info', 'recovery_resume', {
 			recordingId: recording.recordingId,
 			chunks: chunks.length,
 			pending: chunks.length - this.state.ackedChunks,
 		})
 		if (recording.totalChunks === null) {
-			recording.totalChunks = this.totalChunks
+			recording.captureIncomplete = true
 			recording.finishedAt = recording.finishedAt ?? Date.now()
 			await idb.putRecording(recording)
 		}
 		if (this.abandoned) return
-		this.completionReady = true
+		this.completionReady = this.totalChunks !== null && !this.stopOutcomeUncertain
 		this.startMonitors()
 		this.runUploader()
 	}
@@ -579,7 +579,7 @@ export class RecorderEngine {
 			...details,
 		})
 		void ship()
-		await this.stopRecorder(recorder, stream)
+		await this.stopAndTrack(recorder, stream)
 		if (this.abandoned || this.stopRequested || !this.state.captureInterrupted) return
 		void this.tryResume()
 	}
@@ -673,6 +673,16 @@ export class RecorderEngine {
 		return timedOut
 	}
 
+	private stopAndTrack(recorder: MediaRecorder | null, stream: MediaStream | null): Promise<void> {
+		const stopping = this.stopRecorder(recorder, stream).then((timedOut) => {
+			this.stopOutcomeUncertain ||= timedOut
+		})
+		this.pendingStops.add(stopping)
+		const forget = () => this.pendingStops.delete(stopping)
+		void stopping.then(forget, forget)
+		return stopping
+	}
+
 	private async sendHeartbeat(): Promise<void> {
 		try {
 			let freeMb: number | undefined
@@ -718,7 +728,13 @@ export class RecorderEngine {
 
 	private enqueueChunk(blob: Blob, segment = 0): void {
 		const seq = this.seq
+		const arrivedAfterCompletion = this.totalChunks !== null
 		this.seq += 1
+		if (arrivedAfterCompletion) {
+			this.totalChunks = seq + 1
+			this.stopOutcomeUncertain = true
+			this.completionReady = false
+		}
 		this.unsavedChunks.set(seq, blob)
 		this.unsavedSegments.set(seq, segment)
 		this.chunkPipeline = this.chunkPipeline
@@ -737,6 +753,17 @@ export class RecorderEngine {
 					acked: false,
 					attempts: 0,
 				})
+				if (arrivedAfterCompletion) {
+					const recordings = await idb.getRecordings()
+					const meta = recordings.find((r) => r.recordingId === this.state.recordingId)
+					if (meta) {
+						meta.totalChunks = Math.max(meta.totalChunks ?? 0, seq + 1)
+						meta.captureIncomplete = true
+						meta.serverComplete = false
+						delete meta.verificationVersion
+						await idb.putRecording(meta)
+					}
+				}
 				this.state.localChunks += 1
 				this.unsavedChunks.delete(seq)
 				this.unsavedSegments.delete(seq)
@@ -885,7 +912,9 @@ export class RecorderEngine {
 		const stream = this.stream
 		this.mediaRecorder = null
 		this.stream = null
-		this.stopOutcomeUncertain = await this.stopRecorder(recorder, stream)
+		const stops = [...this.pendingStops]
+		if (recorder) stops.push(this.stopAndTrack(recorder, stream))
+		await Promise.all(stops)
 
 		// wait until the final dataavailable chunk is persisted
 		await this.chunkPipeline

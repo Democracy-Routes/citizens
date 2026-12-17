@@ -24,16 +24,18 @@ as high severity:
 
 ## Design notes relevant to security
 
-* Authentication is enforced by the AppAPI proxy through the route access levels
-  declared in `appinfo/info.xml`; admin routes are `ADMIN`, table-phone routes
-  are `PUBLIC` and everything else requires a logged-in user.
+* In Nextcloud mode, authentication is enforced by the AppAPI proxy through the
+  route access levels declared in `appinfo/info.xml`; admin routes are `ADMIN`,
+  table-phone routes are `PUBLIC` and everything else requires a logged-in user.
+  Standalone mode uses its own organizer accounts and session checks.
 * Recorder invites are verified by SHA-256 hash; the token is additionally kept
   encrypted with the app secret so QR sheets can be re-displayed.
-* API keys live in Nextcloud's app configuration marked *sensitive*, and the
-  logging pipeline redacts anything that looks like a secret.
+* Provider credentials are stored in the active runtime's protected configuration,
+  and the logging pipeline redacts anything that looks like a secret.
 * `CITIZENS_INSECURE_NO_AUTH` exists for local browser tests and is ignored
   unless the configured Nextcloud is a loopback address.
 
 ## Supported versions
 
-This is a beta; fixes land on the latest release only.
+Citizens is in Public Alpha. Security fixes land on the newest release; no long-term
+support or production-service commitment is made for alpha versions.

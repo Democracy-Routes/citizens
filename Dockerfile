@@ -14,9 +14,9 @@ ARG WITH_TEST_TOOLS=0
 ARG TARGETARCH
 # frp pin and tarball checksums: the same ones as HaRP's README and
 # nextcloud/app-skeleton-python, so the client matches the frps HaRP runs.
-ARG FRP_VERSION=0.61.1
-ARG FRP_AMD64_SHA256=bff260b68ca7b1461182a46c4f34e9709ba32764eed30a15dd94ac97f50a2c40
-ARG FRP_ARM64_SHA256=af6366f2b43920ebfe6235dba6060770399ed1fb18601e5818552bd46a7621f8
+ARG FRP_VERSION=0.71.1
+ARG FRP_AMD64_SHA256=1d9875210972a5d1a62b2dc4c48df45ab0af05d3ca1b5e494a014428259df803
+ARG FRP_ARM64_SHA256=8edf590b0c396fa42f9c147121a76af83cfc2002b08f5aef0ea1008c43482019
 
 # ffmpeg: audio assembly/validation. fonts-dejavu-core: Unicode font embedded
 # in PDF reports. curl: HEALTHCHECK and the frpc download below.

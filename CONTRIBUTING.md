@@ -39,11 +39,25 @@ them, and CI fails if they are stale.
 * Never commit secrets, database files, or recordings. `.gitignore` covers the
   usual suspects — check `git status` before committing anyway.
 
-## Releases
+## Canonical development and releases
+
+`Democracy-Routes/citizens` is the only canonical application development source.
+Use a focused feature branch and a pull request to `main`; do not maintain an
+independent implementation in the historical `nextcloud-citizens` repository.
+Nextcloud-compatible releases originate from this same codebase and retain the
+ExApp metadata and compatibility checks.
+
+Permanent development checkouts live under `Projects/Democracy-Routes` on X13 and
+Orca. Synchronize committed work through Git and GitHub, not bidirectional
+filesystem synchronization. Private audit evidence and unpublished archival
+branches do not belong in the public repository.
 
 `make version VERSION=x.y.z` sets the version everywhere it is declared (a test
-enforces they agree), then tag `vx.y.z`. CI builds the multi-arch image, packages
-the App Store archive, signs it and publishes it.
+enforces they agree). Prerelease tags use a suffix such as `-alpha.N`; the release
+workflow currently builds AMD64 only and does not move `latest`. ARM64 requires
+separate runtime verification. App Store publication is a separate manual step
+and is refused for alpha tags. Record the release commit, immutable image digest,
+validation results and outstanding limitations with every release.
 
 ## Reporting security issues
 

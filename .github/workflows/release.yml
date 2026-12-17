@@ -3,14 +3,15 @@
 #
 # Release in two steps.
 #
-#   git tag v0.6.0 && git push origin v0.6.0
-#       builds the multi-arch image AppAPI pulls and pushes it to GHCR. That is
-#       all a tag does: it is enough to install the app on any Nextcloud with
+#   git tag v1.0.0-alpha.1 && git push origin v1.0.0-alpha.1
+#       builds the AMD64 image AppAPI pulls and pushes it to GHCR without
+#       moving `latest` or any historical tag. That is all a tag does: it is
+#       enough to install the app on any compatible Nextcloud with
 #       `occ app_api:app:register citizens <daemon> --info-xml …`.
 #
-#   Actions → Release → Run workflow, on the v* tag, "publish" ticked
-#       packages the App Store metadata archive, signs it, attaches it to the
-#       GitHub release and publishes it to apps.nextcloud.com. Needs the
+#   Actions → Release → Run workflow, on an eligible non-alpha tag, "publish"
+#       ticked packages the App Store metadata archive, signs it, attaches it to
+#       the GitHub release and publishes it to apps.nextcloud.com. Needs the
 #       repository secrets below, which a plain tag push must not depend on.
 #
 # Required repository secrets (App Store step only):
@@ -20,7 +21,9 @@ name: Release
 
 on:
   push:
-    tags: ['v*']
+    # Prerelease tags only. Stable and historical tags never trigger this
+    # workflow implicitly; add stable support deliberately when it is ready.
+    tags: ['v[0-9]*.[0-9]*.[0-9]*-*']
   workflow_dispatch:
     inputs:
       publish:
@@ -33,13 +36,24 @@ env:
 
 jobs:
   image:
-    name: Multi-arch image
+    name: AMD64 image
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
     steps:
       - uses: actions/checkout@v4
+
+      - name: Require a prerelease tag
+        run: |
+          if [ "${GITHUB_REF_TYPE}" != "tag" ]; then
+            echo "::error::Run this workflow only from an immutable prerelease tag"
+            exit 1
+          fi
+          case "${GITHUB_REF_NAME}" in
+            v[0-9]*.[0-9]*.[0-9]*-*) ;;
+            *) echo "::error::Ref ${GITHUB_REF_NAME} is not a prerelease version tag"; exit 1 ;;
+          esac
 
       - name: Version from info.xml
         id: version
@@ -60,19 +74,19 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # arm64 matters: many Nextcloud instances (AIO, home servers) run on ARM
+      # ARM64 remains unpublished until it has passed runtime verification.
       - name: Build and push
         uses: docker/build-push-action@v6
         with:
           context: .
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/amd64
           push: true
-          tags: |
-            ${{ env.IMAGE }}:${{ steps.version.outputs.version }}
-            ${{ env.IMAGE }}:latest
-          # links the GHCR package to this repository (README, visibility)
+          tags: ${{ env.IMAGE }}:${{ steps.version.outputs.version }}
+          # Links the package to the canonical repository and exact source.
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.ref.name=${{ github.ref_name }}
             org.opencontainers.image.version=${{ steps.version.outputs.version }}
             org.opencontainers.image.licenses=AGPL-3.0-or-later
           cache-from: type=gha
@@ -83,7 +97,7 @@ jobs:
     needs: image
     # Only on demand: the signing key and store token are not required for
     # the image, and a tag push must succeed without them.
-    if: github.event_name == 'workflow_dispatch' && inputs.publish
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && !contains(github.ref_name, 'alpha')
     runs-on: ubuntu-latest
     permissions:
       contents: write

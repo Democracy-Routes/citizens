@@ -1,23 +1,29 @@
-# Citizens — deliberative assemblies in Nextcloud
+# Citizens — deliberative assemblies
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
 
-A Nextcloud [ExApp](https://docs.nextcloud.com/server/latest/developer_manual/exapp_development/index.html)
-for running **in-person citizens' assemblies and deliberative workshops**: one
-ordinary phone per discussion table records the conversation, and the app turns
-those recordings into transcripts, per-table summaries and cross-table findings
-that a human organizer reviews before anything is published.
+Citizens is an open-source application for **in-person citizens' assemblies and
+deliberative workshops**. Phones record table discussions, and the application
+turns those recordings into transcripts, per-table summaries and cross-table
+findings that a human organizer reviews before publication. It runs standalone
+with Docker or as a Nextcloud [ExApp](https://docs.nextcloud.com/server/latest/developer_manual/exapp_development/index.html).
 
-> **Beta.** The pipeline is tested end to end. Audio retention is configurable,
-> down to **zero retention** (keep only the report, nothing recorded behind
-> it). The recorder tells each table what happens to the recording before it
-> starts, and records each person's individual consent against that notice
-> (on the table's phone or their own). Set the data controller and contact in
-> Settings, have counsel read the notice if you are a public body, and
-> rehearse before a high-stakes assembly.
+> **Public Alpha — a functioning MVP, not a stable 1.0 release.** Citizens has
+> been used in a real assembly of approximately 50 participants. This newly
+> stabilized candidate has passed targeted backend and frontend regressions and
+> isolated Docker checks, but independent diff review, fresh-VPS/HTTPS acceptance,
+> physical-device testing and full backup/restore acceptance remain outstanding.
+> Use it for evaluation, experimentation, development and carefully supervised
+> pilots, not as the only safeguard for critical or irreplaceable recordings.
+
+Audio retention is configurable, down to **zero retention** (keep only the
+report, nothing recorded behind it). The recorder tells each table what happens
+to the recording before it starts and records each person's individual consent
+against that notice. Set the data controller and contact in Settings, have
+counsel read the notice if you are a public body, and rehearse before any event.
 
 ```text
-50 citizens → 10 tables → 1 phone per table
+50 citizens → 10 tables → 2 phones per table recommended for redundancy
                               │
               records locally, uploads when it can
                               │
@@ -35,8 +41,9 @@ that a human organizer reviews before anything is published.
 ## What it does
 
 * **Offline-first recording.** Audio is written to the phone's storage before
-  anything is uploaded, with checksums and idempotent retries, so a bad network
-  can never lose a discussion.
+  anything is uploaded, with checksums and idempotent retries to reduce the risk
+  of network-related loss. Browser termination, device failure, storage eviction
+  and operating-system suspension can still interrupt capture.
 * **Two ways to run an assembly, and a third for one table right now.**
   *Live*: you start and end each round and every armed table records
   simultaneously. *Independent*: each table works through the same questions
@@ -88,30 +95,40 @@ that a human organizer reviews before anything is published.
 * **Audio can be cleared off the phones.** Recording offline-first means every
   phone keeps a copy of its table's audio, which matters when participants used
   their own devices. Once the assembly is closed, one button asks every phone
-  still open to delete it, and reports how many confirmed. A phone only ever
-  deletes audio the server has already accepted, so the request can never
-  destroy the last copy.
+  still open to delete it, and reports how many confirmed. Deletion is limited
+  to audio the server has accepted, but a powered-off or lost phone cannot be
+  cleared immediately. Device copies, exports, provider copies and backups have
+  separate retention responsibilities.
 
-## Install
+## Try the Public Alpha
 
-Settings → Administration → **External Apps** → *Citizens* → Install.
-Requires Nextcloud 32+ with AppAPI and a deploy daemon (Docker Socket Proxy
-or HaRP). Without the store, register the same image from the command line:
+The recommended installation uses the versioned Docker Compose distribution in
+[Democracy-Routes/self-hosted](https://github.com/Democracy-Routes/self-hosted).
+Its minimal path pulls the published AMD64 image—building Citizens from source
+is not required. See the [self-hosted installation guide](https://github.com/Democracy-Routes/self-hosted#readme)
+for exact commands, required environment settings, HTTPS guidance, onboarding,
+updates, backups and troubleshooting.
+
+The application image is
+`ghcr.io/democracy-routes/citizens:1.0.0-alpha.1`. The mutable `latest` tag is
+not used for this Alpha.
+
+## Existing Nextcloud integration
+
+Citizens still includes the Nextcloud ExApp; standalone distribution does not
+replace or remove it. Nextcloud 32+ with AppAPI and a deploy daemon is required.
+The existing historical installation remains available:
 
 ```
 occ app_api:app:register citizens <daemon> --wait-finish \
     --info-xml https://raw.githubusercontent.com/Democracy-Routes/nextcloud-citizens/v0.6.2/appinfo/info.xml
 ```
 
-Then open **Citizens → Settings** to add a speech-to-text key and an analysis
-endpoint. Until you do, the app records and stores audio but sends nothing
-anywhere. See the [administration guide](docs/administration.md).
-
-## Run it without Nextcloud
-
-Since 0.9 the same app can run on its own: one Docker container with its own
-accounts and Settings, behind your reverse proxy. See the
-[standalone guide](docs/standalone.md).
+The standalone Public Alpha does not claim new Nextcloud runtime acceptance or
+App Store publication. See the [administration guide](docs/administration.md)
+and [standalone guide](docs/standalone.md) for the two runtime modes. Until a
+speech-to-text engine and analysis endpoint are configured, the app records and
+stores audio but sends nothing to those providers.
 
 ## What leaves your server
 
@@ -123,6 +140,25 @@ accounts and Settings, behind your reverse proxy. See the
 Everything else — audio, transcripts, findings, reports — stays in the app's own
 storage on your server, never in users' Nextcloud files.
 Full note: [docs/privacy.md](docs/privacy.md).
+
+## Alpha recording and responsible-use limits
+
+- Use **two independent recording phones per table** and keep each recorder page
+  visible with the screen active. Redundant recordings are deduplicated before
+  analysis; they are not additional participant contributions or stronger consensus.
+- Keep an **independent audio backup** for important meetings. Two phones still
+  share server, storage, power and venue-network risks.
+- Operating-system suspension, screen locking, hidden tabs, browser termination,
+  microphone revocation, storage eviction and device failures can interrupt
+  browser recording. Native background recording is not included.
+- Check each device's capture and synchronization state, and verify that recovered
+  audio is playable before participants leave.
+- Configure consent, privacy, retention and AI-processing settings for your event.
+  Self-hosting does not by itself establish GDPR compliance, security certification
+  or production readiness.
+
+See the [recording operations guide](docs/recording-reliability.md) and
+[Public Alpha validation status](docs/public-alpha.md).
 
 ## Documentation
 
@@ -142,6 +178,20 @@ The full documentation site is at **https://docs.democracyroutes.com** (built fr
 * [Development environment](docs/development-environment.md) — run it locally
 * [Testing](docs/testing.md)
 * [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md) · [Changelog](CHANGELOG.md)
+
+## Democracy Routes, support and contributions
+
+Citizens is one product in the [Democracy Routes](https://democracyroutes.com)
+ecosystem. [Polis](https://github.com/Democracy-Routes/polisorbis) is a separate,
+optional application for online voting and opinion-group analysis. Citizens
+Online remains a [separate experimental project](https://github.com/Democracy-Routes/nextcloud-citizens-online).
+
+Report bugs through [Citizens issues](https://github.com/Democracy-Routes/citizens/issues)
+and installation problems through [self-hosted issues](https://github.com/Democracy-Routes/self-hosted/issues).
+For installation support, pilot planning or other contact, use the
+[Democracy Routes contact page](https://democracyroutes.com/about/#contact).
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the canonical development workflow and
+[SECURITY.md](SECURITY.md) for responsible disclosure.
 
 ## Licence
 

@@ -18,8 +18,8 @@ findings that a human organizer reviews before anything is published.
 
 1. Create an assembly with its rounds and questions, and print one QR code per table.
 2. Each table opens its code on a phone. Recording is **offline-first**: audio is
-   stored on the device first and uploaded when the network allows, so a bad
-   connection can never lose a discussion.
+   stored on the device first and uploaded when the network allows, reducing
+   the risk of network-related loss. Device and browser failures can still interrupt capture.
 3. Run the assembly in **live mode** (you start and end each round for every table
    at once) or **independent mode** (each table records the shared questions on its
    own schedule, even days apart).
@@ -63,7 +63,7 @@ This app records people's voices, which is sensitive personal data.
 * Organizers can download or **delete audio and transcripts** at any time from the
   Files tab of each assembly, without deleting the assembly itself.
 
-Full note: https://github.com/Democracy-Routes/nextcloud-citizens/blob/main/docs/privacy.md
+Full note: https://github.com/Democracy-Routes/citizens/blob/main/docs/privacy.md
 
 ## Ethical AI Rating
 
@@ -79,8 +79,10 @@ See https://nextcloud.com/blog/nextcloud-ethical-ai-rating/
 
 ## Status
 
-This is a **beta release**. The recording, transcription, analysis and reporting
-pipeline is tested end to end. Audio retention is configurable (delete N days after
+This is a **Public Alpha release** of a functioning MVP. The recording,
+transcription, analysis and reporting pipeline has targeted regression and isolated
+Docker verification, but independent review, fresh-VPS/HTTPS acceptance, physical-device
+testing and full backup/restore acceptance remain outstanding. Audio retention is configurable (delete N days after
 an assembly is closed, with a per-assembly override), and the recorder shows each
 table an information screen before recording starts, naming the transcription
 engine, whether it is an outside service, and how long audio is kept. That
@@ -92,22 +94,22 @@ assembly keeps who agreed to what, under which notice, and the export carries it
 Set the data controller and contact in Settings, have counsel read the notice if
 the organiser is a public body, and run a rehearsal before a high-stakes assembly.
 	]]></description>
-	<version>0.9.0-alpha.1</version>
+	<version>1.0.0-alpha.1</version>
 	<licence>AGPL-3.0-or-later</licence>
 	<!-- Maintainer first, then contributors. The mail attribute is optional in
 	     the store schema, so no address is invented for anyone. -->
 	<author>Alessandro Oppo</author>
 	<author mail="philip@decentsoftwa.re">Philip</author>
 	<documentation>
-		<user>https://github.com/Democracy-Routes/nextcloud-citizens/blob/main/README.md</user>
-		<admin>https://github.com/Democracy-Routes/nextcloud-citizens/blob/main/docs/administration.md</admin>
-		<developer>https://github.com/Democracy-Routes/nextcloud-citizens/blob/main/docs/architecture.md</developer>
+		<user>https://github.com/Democracy-Routes/citizens/blob/main/README.md</user>
+		<admin>https://github.com/Democracy-Routes/citizens/blob/main/docs/administration.md</admin>
+		<developer>https://github.com/Democracy-Routes/citizens/blob/main/docs/architecture.md</developer>
 	</documentation>
 	<category>tools</category>
 	<category>ai</category>
-	<website>https://github.com/Democracy-Routes/nextcloud-citizens</website>
-	<bugs>https://github.com/Democracy-Routes/nextcloud-citizens/issues</bugs>
-	<repository type="git">https://github.com/Democracy-Routes/nextcloud-citizens.git</repository>
+	<website>https://github.com/Democracy-Routes/citizens</website>
+	<bugs>https://github.com/Democracy-Routes/citizens/issues</bugs>
+	<repository type="git">https://github.com/Democracy-Routes/citizens.git</repository>
 	<screenshot>https://raw.githubusercontent.com/Democracy-Routes/nextcloud-citizens/main/img/screenshots/01-overview.png</screenshot>
 	<screenshot>https://raw.githubusercontent.com/Democracy-Routes/nextcloud-citizens/main/img/screenshots/02-qr-codes.png</screenshot>
 	<screenshot>https://raw.githubusercontent.com/Democracy-Routes/nextcloud-citizens/main/img/screenshots/03-live.png</screenshot>
@@ -123,7 +125,7 @@ the organiser is a public body, and run a rehearsal before a high-stakes assembl
 		<docker-install>
 			<registry>ghcr.io</registry>
 			<image>democracy-routes/citizens</image>
-			<image-tag>0.9.0-alpha.1</image-tag>
+			<image-tag>1.0.0-alpha.1</image-tag>
 		</docker-install>
 		<!-- Settable at install time through the env option of
 		     `occ app_api:app:register`: AppAPI only passes variables declared here. -->

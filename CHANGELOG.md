@@ -2,10 +2,17 @@
 
 All notable changes to Nextcloud Citizens.
 
-## Unreleased (0.9)
+## 1.0.0-alpha.1 — Public Alpha (2026-12-17)
+
+Citizens 1.0 begins here as a standalone product within Democracy Routes. This is
+an experimental Public Alpha, not a stable 1.0 release. The existing Nextcloud
+runtime remains included. Earlier 0.9 development entries are retained below as
+history; where behavior changed during stabilization, the corrected behavior is
+described in this stabilization section and the updated entries below.
 
 ### Public Alpha stabilization (2026-12-17)
 
+- Release packaging updates PyJWT to 2.14.0 for authentication-hardening advisories and FRP to the Nextcloud-compatible 0.71.1 release, with upstream checksums. The release workflow publishes AMD64 only, records exact source revisions and does not move `latest`.
 - Recording completion is idempotent and monotonic; lost-acknowledgement replays resolve before continuations, returning replaced devices retain their audio, and emergency downloads preserve original segments in a checksummed ZIP with honest completeness metadata.
 - Local captures use no-overwrite writes, stale verification cannot delete a newer inventory, failed starts release the microphone, and recorder requests have bounded deadlines.
 - Multiple active devices have independent writer authorization and monitor identities. Overlapping transcripts are deduplicated before analysis; recovered partial coverage is disclosed in reports.
@@ -79,24 +86,18 @@ absolute lifetime for recorder sessions.
   wizard" link are gone. Everywhere the interface named the kind, "Assembly"
   now reads "Multi-session"; the sidebar filters are All and Closed, and the
   badge tells the two kinds apart.
-- **Record now finishes by itself.** It is the self-organized mode: one
-  phone out of the pocket, no organizer at a desk. When nobody at the session
-  records any more for ten minutes (Settings → Organisation, *Record now:
-  close by itself after … minutes*, 0 = never; a single phone closes a minute
-  after it finished), the server closes the session, waits for the analysis,
-  approves every finding, freezes and publishes the report, and the phone
-  opens it with its PDF. Closing from the app does the same and first asks
-  every phone still recording to finish. Phones that joined by code only ever
-  stop their own recording; only the organizer account closes for everyone.
-  The report says plainly that its findings were selected by the AI and not
-  reviewed by a person, on the phone, in the app and in the PDF; a Session
-  keeps human review as before.
-- **The full cycle to Polis.** When a Polis instance is configured, a
-  Record now session goes on after the report: the statements are generated
-  from the approved findings, approved, sent to Polis with a note that no
-  person reviewed them, and the voting link with its QR appears on the
-  phones. If Polis refuses, the report stays published and the Seeds tab
-  shows what happened.
+- **Record now finishes processing without bypassing human review.** Earlier
+  0.9 development automatically approved findings, published the report and
+  started the Polis cycle. The Public Alpha deliberately supersedes that
+  behavior: closing and analysis can finish, but findings remain drafts until
+  an organizer approves them, and report or Polis publication requires a
+  deliberate human action. Withdrawal is authoritative. Recorder participants
+  still stop only their own recording; only the organizer account closes the
+  session for everyone.
+- **The reviewed cycle to Polis.** When a Polis instance is configured,
+  approved findings can become statement drafts. An organizer reviews and
+  approves statements before they are sent. No poll or statement publication
+  is an unavoidable side effect of finishing a Record now session.
 - **Polis results return as a unified, versioned report.** Refresh results on the Seeds or Report tab queues `PULL_POLIS`, validates
   `citizens.polis-results/1`, and stores aggregate participation, votes, consensus and opinion groups (migration 0045), never
   individual votes or participant identifiers. Unchanged refreshes reuse their snapshot. Report can select any ready version for

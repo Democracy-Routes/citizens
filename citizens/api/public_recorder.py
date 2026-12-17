@@ -1323,10 +1323,9 @@ def _report_available(
         return True
     if assembly.recording_mode != "independent":
         return False
-    # a Record now session publishes itself once its findings are approved
-    # (services/auto_organized): until then the frozen report would be empty
+    # Record now finalizes automatically, but only a person may publish it.
     if assembly.auto_organized:
-        return assembly.auto_finalized_at is not None
+        return False
     # a closed session with a frozen report stays readable through a reopen
     if assembly.final_report_json:
         return True

@@ -533,20 +533,6 @@ def handle_seed_statements(session: Session, payload: dict) -> None:
         if exc.permanent:
             raise PermanentJobError(str(exc)) from exc
         raise
-    if assembly.auto_organized and payload.get("automatic"):
-        # nobody is there to review the statements: approve and send them on
-        approved = seeds_svc.approve_all(
-            session, assembly, actor=findings_review.AUTO_REVIEWER, automatic=True
-        )
-        rows = seeds_svc.list_seeds(session, assembly.id)
-        if seeds_svc.exportable(rows) and not has_live_job(
-            session, "PUSH_POLIS", "assembly_id", assembly.id
-        ):
-            enqueue_job(
-                session, "PUSH_POLIS", {"assembly_id": assembly.id, "automatic": True},
-                max_attempts=3,
-            )
-        log.info("seeds_auto_approved", assembly_id=assembly.id, approved=approved)
 
 
 def handle_push_polis(session: Session, payload: dict) -> None:
@@ -557,6 +543,8 @@ def handle_push_polis(session: Session, payload: dict) -> None:
     assembly = session.get(Assembly, payload["assembly_id"])
     if assembly is None:
         raise PermanentJobError(f"Assembly {payload['assembly_id']} no longer exists")
+    if payload.get("automatic"):
+        raise PermanentJobError("Automatic Polis publication is not permitted")
     cycle = cycles_svc.get(session, assembly, payload["cycle_id"]) if payload.get("cycle_id") else None
     if payload.get("cycle_id") and cycle is None:
         raise PermanentJobError("Polis cycle no longer exists")
@@ -578,15 +566,6 @@ def handle_push_polis(session: Session, payload: dict) -> None:
         if exc.permanent:
             raise PermanentJobError(str(exc)) from exc
         raise
-    if assembly.auto_organized and payload.get("automatic") and assembly.polis_url:
-        # the voting link goes onto the phones with the report
-        if assembly.polis_published_at is None:
-            assembly.polis_published_at = utcnow()
-            assembly.polis_published_url = assembly.polis_url
-        record_audit_event(
-            session, "polis_poll_published", "assembly", assembly.id,
-            actor="system", data={"automatic": True},
-        )
 
 
 def handle_pull_polis(session: Session, payload: dict) -> None:

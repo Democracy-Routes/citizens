@@ -1,10 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Philip <philip@decentsoftwa.re>
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Record now finishes by itself (0.9): the server closes a session nobody
-records in any more, approves every finding, freezes and publishes the report
-and, with Polis configured, carries the statements to the voting link. The
-model, the speech engine and Polis are faked; the job runner, the routes, the
-sweeps and the audio are real."""
+"""Record now finishes processing by itself. Findings stay drafts and neither
+reports nor Polis conversations are published without a person's decision.
+The model, speech engine and Polis are faked; jobs, routes, sweeps and audio are real."""
 
 import hashlib
 import json
@@ -284,19 +282,27 @@ def test_one_phone_records_and_the_server_does_the_rest(world):
 
     row = _assembly(w["container"])
     assert row.closed_at is not None and row.auto_finalized_at is not None
-    assert row.report_published_at is not None and row.final_report_json
+    assert row.report_published_at is None and row.final_report_json
     findings = _findings(w["container"])
-    assert findings and all(s == "APPROVED" and by == "system:auto" for s, by, _ in findings)
+    assert findings and all(s == "DRAFT" and by is None for s, by, _ in findings)
     assert {scope for _, _, scope in findings} == {"table", "round"}
     detail = client.get(f"/api/v1/assemblies/{w['container']}").json()
     assert detail["auto_finalized_at"] and detail["closed_at"]
 
+    assert client.get("/api/v1/public/recorder/report", headers=headers).status_code == 404
+    refused = client.post(f"/api/v1/assemblies/{w['container']}/report/publish")
+    assert refused.status_code == 409
+    approved = client.post(
+        f"/api/v1/rounds/{joined['rounds'][0]['id']}/findings/approve", json={}
+    )
+    assert approved.status_code == 200
+    published = client.post(f"/api/v1/assemblies/{w['container']}/report/publish")
+    assert published.status_code == 200
     report = client.get("/api/v1/public/recorder/report", headers=headers)
     assert report.status_code == 200
     body = report.json()
     assert body["auto_generated"] is True and body["rounds"]
-    assert "were not reviewed by a person" in body["methodology_note"]
-    assert "reviewed by a human" not in body["methodology_note"]
+    assert "reviewed by a human" in body["methodology_note"]
     assert client.get("/api/v1/public/recorder/report.pdf", headers=headers).status_code == 200
     # once
     assert len(_events("session_auto_finalized")) == 1
@@ -352,7 +358,7 @@ def test_the_account_closes_while_a_phone_records(world):
     # the analysis lands after the close: the hook finalizes
     assert _until(lambda: _assembly(w["container"]).auto_finalized_at is not None), "never finalized"
     findings = _findings(w["container"])
-    assert findings and all(s == "APPROVED" and by == "system:auto" for s, by, _ in findings)
+    assert findings and all(s == "DRAFT" and by is None for s, by, _ in findings)
     assert _sweep() == 0
     assert len(_events("session_auto_finalized")) == 1
 
@@ -363,8 +369,8 @@ def test_closing_after_the_analysis_finalizes_in_the_close(world):
     _record_and_analyse(w)
     assert client.post(f"/api/v1/assemblies/{w['container']}/close").status_code == 200
     row = _assembly(w["container"])
-    assert row.auto_finalized_at is not None and row.report_published_at is not None
-    assert all(s == "APPROVED" for s, _, _ in _findings(w["container"]))
+    assert row.auto_finalized_at is not None and row.report_published_at is None
+    assert all(s == "DRAFT" for s, _, _ in _findings(w["container"]))
 
 
 def test_with_the_analysis_off_the_sweep_publishes_the_transcript(world):
@@ -382,13 +388,15 @@ def test_with_the_analysis_off_the_sweep_publishes_the_transcript(world):
 
     assert _until(finalized), "never finalized"
     row = _assembly(w["container"])
-    assert row.report_published_at is not None
+    assert row.report_published_at is None
+    assert client.get("/api/v1/public/recorder/report", headers=headers).status_code == 404
+    assert client.post(f"/api/v1/assemblies/{w['container']}/report/publish").status_code == 200
     report = client.get("/api/v1/public/recorder/report", headers=headers).json()
     assert report["auto_generated"] is True and report["rounds"]
     assert _findings(w["container"]) == []
 
 
-def test_zero_retention_waits_for_the_automatic_approval(world):
+def test_zero_retention_waits_for_human_review_and_publication(world):
     w = world()
     _record_and_analyse(w)
     with session_scope() as session:
@@ -405,6 +413,13 @@ def test_zero_retention_waits_for_the_automatic_approval(world):
 
     _sweep()
     assert _assembly(w["container"]).auto_finalized_at is not None
+    assert zero_retention.sweep() == 0
+    assert _assembly(w["container"]).zero_retention_done_at is None
+    client = w["client"]
+    assert client.post(
+        f"/api/v1/rounds/{w['made']['session_id']}/findings/approve", json={}
+    ).status_code == 200
+    assert client.post(f"/api/v1/assemblies/{w['container']}/report/publish").status_code == 200
     assert _until(lambda: zero_retention.sweep() or _assembly(w["container"]).zero_retention_done_at)
     row = _assembly(w["container"])
     report = json.loads(row.final_report_json)
@@ -421,7 +436,7 @@ def test_zero_retention_waits_for_the_automatic_approval(world):
 
     kept = list(statuses(report))
     assert kept and set(kept) == {"APPROVED"}
-    assert "were not reviewed by a person" in report["methodology_note"]
+    assert "reviewed by a human" in report["methodology_note"]
     assert zero_retention.retained_pdf_path(w["container"]).is_file()
 
 
@@ -483,29 +498,22 @@ def _statements(container_id):
             select(StatementSeed).where(StatementSeed.assembly_id == container_id)).scalars()]
 
 
-def test_polis_carries_the_statements_to_the_voting_link(world):
+def test_polis_waits_for_human_review(world):
     w = world(polis=True)
     client = w["client"]
     joined, headers, _ = _record_and_analyse(w)
     _age(w["container"], minutes=2)
     assert _sweep(polis=True) == 1
-    assert _until(lambda: _assembly(w["container"]).polis_published_at is not None, 60), (
-        _jobs("SEED_STATEMENTS"), _jobs("PUSH_POLIS"), _job_errors()
-    )
+
     row = _assembly(w["container"])
-    seeds = _statements(w["container"])
-    assert seeds and all(by == "system:auto" for _, by in seeds)
-    assert all(status in ("APPROVED", "EXPORTED") for status, _ in seeds)
-    assert len(w["pushes"]) == 1
-    assert w["pushes"][0]["auth"] == "Bearer polis-secret-key"
-    assert "not reviewed by a person" in w["pushes"][0]["body"]["description"]
-    assert row.polis_url == "https://polis.example.org/conv1" and row.polis_conversation_id == "conv1"
+    assert row.auto_finalized_at is not None
+    assert row.report_published_at is None and row.polis_published_at is None
+    assert _statements(w["container"]) == []
+    assert w["pushes"] == []
+    assert _jobs("SEED_STATEMENTS") == [] and _jobs("PUSH_POLIS") == []
     status = client.get("/api/v1/public/recorder/status", headers=headers).json()
-    assert status["poll_url"] == "https://polis.example.org/conv1"
-    assert status["report_available"] is True
-    published = _events("polis_poll_published")
-    assert published and published[-1].actor == "system"
-    assert _jobs("SEED_STATEMENTS") == ["SUCCEEDED"] and _jobs("PUSH_POLIS") == ["SUCCEEDED"]
+    assert status["poll_url"] is None
+    assert status["report_available"] is False
 
 
 def test_without_polis_no_statements_are_made(world):
@@ -517,19 +525,15 @@ def test_without_polis_no_statements_are_made(world):
     assert _jobs("SEED_STATEMENTS") == [] and _jobs("PUSH_POLIS") == []
 
 
-def test_a_refused_push_leaves_the_report_published_and_no_link(world):
-    w = world(polis=True, push_status=403)
-    client = w["client"]
-    joined, headers, _ = _record_and_analyse(w)
-    _age(w["container"], minutes=2)
-    assert _sweep(polis=True) == 1
-    assert _until(lambda: _jobs("PUSH_POLIS") == ["FAILED"], 60), _jobs("PUSH_POLIS")
-    row = _assembly(w["container"])
-    assert row.report_published_at is not None and row.polis_published_at is None
-    status = client.get("/api/v1/public/recorder/status", headers=headers).json()
-    assert status["poll_url"] is None and status["report_available"] is True
-    assert len(w["pushes"]) == 1
-    assert client.get("/api/v1/public/recorder/report", headers=headers).status_code == 200
+def test_a_stale_automatic_polis_job_is_refused(world):
+    w = world(polis=True)
+    from citizens.jobs.handlers import PermanentJobError, handle_push_polis
+
+    with session_scope() as session:
+        assembly = session.get(Assembly, w["container"])
+        with pytest.raises(PermanentJobError, match="Automatic Polis publication"):
+            handle_push_polis(session, {"assembly_id": assembly.id, "automatic": True})
+    assert w["pushes"] == []
 
 
 def test_the_organizer_still_approves_all_statements_by_hand(world):
@@ -537,6 +541,9 @@ def test_the_organizer_still_approves_all_statements_by_hand(world):
     client = w["client"]
     _record_and_analyse(w)
     client.post(f"/api/v1/assemblies/{w['container']}/close")
+    assert client.post(
+        f"/api/v1/rounds/{w['made']['session_id']}/findings/approve", json={}
+    ).status_code == 200
     # an organizer's own run, then approve-all as before. The route asks the
     # config snapshot, which may still hold a store from an earlier test for
     # up to 30 s: refresh it so it sees this world's analysis key.

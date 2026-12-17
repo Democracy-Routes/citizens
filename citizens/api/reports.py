@@ -6,9 +6,11 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import PlainTextResponse, Response
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from citizens.api.downloads import download_headers
+from citizens.db.models import Finding
 from citizens.db.models.base import utcnow
 from citizens.db.session import get_db, get_read_db
 from citizens.security.identity import CurrentUser
@@ -212,11 +214,21 @@ def publish_report(
     from citizens.services import polis as polis_svc
 
     assembly = get_owned_assembly(session, assembly_id, user)
+    if assembly.auto_organized:
+        drafts = session.scalar(
+            select(func.count()).select_from(Finding).where(
+                Finding.assembly_id == assembly.id, Finding.status == "DRAFT"
+            )
+        )
+        if drafts:
+            raise HTTPException(status_code=409, detail="Review and approve all findings before publishing")
     try:
         results = polis_svc.report_results(session, assembly, snapshot_id=polis_snapshot_id)
     except SnapshotNotFound as exc:
         raise HTTPException(status_code=404, detail="Polis result snapshot not found") from exc
     assembly.polis_published_snapshot_id = results["selected_snapshot_id"] if results else None
+    if assembly.closed_at is not None:
+        lifecycle.snapshot_final_report(session, assembly, polis_snapshot_id=polis_snapshot_id)
     assembly.report_published_at = utcnow()
     record_audit_event(
         session, "report_published", "assembly", assembly.id, actor=user,

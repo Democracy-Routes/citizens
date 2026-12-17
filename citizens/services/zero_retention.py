@@ -48,7 +48,9 @@ def apply_if_ready(session: Session, assembly: Assembly) -> dict | None:
         return None
     # a Record now session publishes its approved report first: freezing it
     # before that would keep an empty one (the minute sweep retries)
-    if assembly.auto_organized and assembly.auto_finalized_at is None:
+    if assembly.auto_organized and (
+        assembly.auto_finalized_at is None or assembly.report_published_at is None
+    ):
         return None
     partials = list(session.execute(
         select(Recording).where(

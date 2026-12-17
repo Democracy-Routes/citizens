@@ -18,12 +18,11 @@ from datetime import datetime
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from citizens.db.models import Assembly, Finding, RecorderSession, Recording
+from citizens.db.models import Assembly, RecorderSession, Recording
 from citizens.db.models.base import utcnow
 from citizens.logging_setup import get_logger
-from citizens.services import findings_review, lifecycle
+from citizens.services import lifecycle
 from citizens.services.audit import record_audit_event
-from citizens.services.jobs import enqueue_job, has_live_job
 from citizens.services.processing import TRANSIENT_STATES, still_processing
 from citizens.services.recording import COMPLETED_STATES
 
@@ -33,7 +32,6 @@ log = get_logger(__name__)
 #: its recording finished (seconds)
 SINGLE_PHONE_IDLE_SECONDS = 60
 SYSTEM_ACTOR = "system"
-APPROVED = ("APPROVED", "EDITED_AND_APPROVED")
 #: completed recordings that no analysis can come from
 _NO_ANALYSIS_STATES = ("TRANSCRIPTION_FAILED", "ANALYSIS_FAILED")
 
@@ -84,45 +82,17 @@ def ready_to_finalize(
 
 
 def finalize(session: Session, assembly: Assembly, *, polis_on: bool) -> dict:
-    """Approve, freeze, publish, and start the Polis cycle. Once: the stamp."""
+    """Finish and freeze internally; publication and Polis require a person."""
     approved = 0
-    for round_ in assembly.rounds:
-        # table AND round scope: the round's cross-table findings are drafts too
-        approved += findings_review.approve_drafts(
-            session, round_, actor=findings_review.AUTO_REVIEWER, automatic=True
-        )
     lifecycle.snapshot_final_report(session, assembly)
-    now = utcnow()
-    withdrawn = lifecycle.report_explicitly_withdrawn(session, assembly)
-    if not withdrawn:
-        assembly.report_published_at = assembly.report_published_at or now
-    assembly.auto_finalized_at = now
-    if not withdrawn:
-        record_audit_event(
-            session, "report_published", "assembly", assembly.id,
-            actor=SYSTEM_ACTOR, data={"automatic": True},
-        )
+    assembly.auto_finalized_at = utcnow()
     record_audit_event(
         session, "session_auto_finalized", "assembly", assembly.id,
         actor=SYSTEM_ACTOR, data={"findings_approved": approved},
     )
-    seeds = False
-    if polis_on and not has_live_job(session, "SEED_STATEMENTS", "assembly_id", assembly.id):
-        any_approved = session.execute(
-            select(func.count()).select_from(Finding).where(
-                Finding.assembly_id == assembly.id, Finding.status.in_(APPROVED)
-            )
-        ).scalar_one()
-        if any_approved:
-            enqueue_job(
-                session, "SEED_STATEMENTS",
-                {"assembly_id": assembly.id, "target": None, "automatic": True},
-                max_attempts=3,
-            )
-            seeds = True
     session.flush()
-    log.info("session_auto_finalized", assembly_id=assembly.id, findings_approved=approved, seeds=seeds)
-    return {"findings_approved": approved, "seeds_enqueued": seeds}
+    log.info("session_auto_finalized", assembly_id=assembly.id, findings_approved=approved)
+    return {"findings_approved": approved, "seeds_enqueued": False}
 
 
 def finalize_if_ready(

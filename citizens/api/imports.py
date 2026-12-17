@@ -165,8 +165,8 @@ def _refused(exc: import_svc.ImportError_) -> HTTPException:
 @router.post("/assemblies/import", status_code=201)
 def import_session(data: ImportIn, user: CurrentUser, session: DB):
     """A session export becomes a new, closed assembly of this organizer.
-    Findings and the report are not copied: the tables are analysed again
-    here, when a provider is configured."""
+    Findings and the report are not copied. Destination processing starts only
+    through a deliberate organizer action after reviewing imported restrictions."""
     path = _taken(data.upload_id, user, "session_export")
     merges = {m.from_number: m.into for m in data.merge_tables}
     # unzip, checksum and parse with no transaction open; the session has
@@ -187,13 +187,9 @@ def import_session(data: ImportIn, user: CurrentUser, session: DB):
         data={k: result[k] for k in ("recordings", "transcripts", "audio_files")},
     )
     assembly_id = result["assembly_id"]
-    # the import is safe before anything asks Nextcloud for the config
     session.commit()
     uploads.discard(data.upload_id)
-    analysis = _queue_table_analyses(session, assembly_id, user)
-    transcription = _queue_transcriptions(session, assembly_id, user)
-    session.commit()
-    return {**result, "analysis_queued": analysis, "transcription_queued": transcription}
+    return {**result, "analysis_queued": False, "transcription_queued": False}
 
 
 def _queue_table_analyses(session: Session, assembly_id: str, user: str) -> bool:

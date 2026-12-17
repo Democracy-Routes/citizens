@@ -55,6 +55,8 @@ def _consent_json(consent) -> dict | None:
     data = consent_svc.consent_dict(consent)
     if data is None:
         return None
+    data["round_id"] = consent.round_id
+    data["table_number"] = consent.table_number
     for key in ("confirmed_at", "withdrawn_at"):
         if data[key] is not None:
             data[key] = data[key].isoformat()
@@ -549,6 +551,9 @@ def _build_session_export(session: Session, assembly: Assembly, target: Path) ->
             "language": assembly.language,
             "status": assembly.status,
             "recording_mode": assembly.recording_mode,
+            "participant_consent": assembly.participant_consent,
+            "audio_retention_days": assembly.audio_retention_days,
+            "zero_retention": assembly.zero_retention,
             "expected_participants": assembly.expected_participants,
             "default_table_count": assembly.default_table_count,
             "analysis_instructions": assembly.analysis_instructions,
@@ -583,6 +588,7 @@ def _build_session_export(session: Session, assembly: Assembly, target: Path) ->
                 "notes": p.notes,
                 "source": p.source,
                 "registered_table_number": p.registered_table_number,
+                "registered_round_id": p.registered_round_id,
                 "consent": _consent_json(latest_consents.get(p.id)),
             }
             for p in session.execute(

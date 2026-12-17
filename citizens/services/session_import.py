@@ -9,8 +9,8 @@ whose own chunks failed. Both land exactly where the live path would have
 put them — a Recording with a Transcript, or with canonical audio — so
 transcription, table analysis, round clustering and the report run as after
 a live session. Findings, summaries and the report inside an archive are
-never copied: the analysis runs again here, with this server's provider and
-the assembly's own instructions, and the organizer reviews the result.
+never copied: analysis runs only when the organizer deliberately requests it,
+with this server's provider and the assembly's own instructions.
 
 Disk work and database work are separate steps on purpose. `stage_archive`
 and `prepare_audio` unzip, checksum, probe and remux with no session open;
@@ -33,7 +33,9 @@ from pathlib import Path
 from sqlalchemy.orm import Session
 
 from citizens.config import get_settings
-from citizens.db.models import Assembly, Participant, Recording, Round, Table
+from citizens.db.models import (
+    Assembly, ConsentNotice, Participant, ParticipantConsent, Recording, Round, Table, TableAssignment,
+)
 from citizens.db.models.base import utcnow
 from citizens.domain.tables import color_for
 from citizens.logging_setup import get_logger
@@ -241,6 +243,7 @@ class StagedArchive:
     directory: Path
     recordings: list[StagedRecording] = field(default_factory=list)
     skipped: list[str] = field(default_factory=list)
+    notices: dict[str, dict] = field(default_factory=dict)
 
     def cleanup(self) -> None:
         shutil.rmtree(self.directory, ignore_errors=True)
@@ -278,6 +281,18 @@ def stage_archive(archive_path: Path) -> StagedArchive:
             staged.manifest = read_manifest(archive)
             names = set(archive.namelist())
             language = staged.manifest["assembly"].get("language") or "en"
+            for participant in staged.manifest.get("participants") or []:
+                consent = participant.get("consent") if isinstance(participant, dict) else None
+                notice_hash = str(consent.get("notice_hash") or "") if isinstance(consent, dict) else ""
+                if len(notice_hash) != 64 or not all(c in "0123456789abcdef" for c in notice_hash.lower()):
+                    continue
+                member = f"consent-notices/{notice_hash}.txt"
+                if member in names and archive.getinfo(member).file_size <= 1024 * 1024:
+                    staged.notices[notice_hash] = {
+                        "text": archive.read(member).decode("utf-8"),
+                        "version": str(consent.get("notice_version") or "unknown")[:16],
+                        "language": str(consent.get("notice_language") or language)[:10],
+                    }
             items = staged.manifest.get("recordings") or []
             if len(items) > MAX_IMPORT_RECORDINGS:
                 raise ImportError_("too many recordings in the archive")
@@ -398,11 +413,24 @@ def import_session(
     mode = source_assembly.get("recording_mode") or "orchestrated"
     if mode not in ("orchestrated", "independent", "plenary"):
         mode = "orchestrated"
+    consent_mode = source_assembly.get("participant_consent")
+    if consent_mode not in ("optional", "required"):
+        consent_mode = "required"
+    try:
+        retention_days = max(0, int(source_assembly.get("audio_retention_days") or 0))
+    except (TypeError, ValueError):
+        retention_days = 0
+    zero_retention = source_assembly.get("zero_retention") is True
     assembly = Assembly(
         name=(name or source_assembly.get("name") or "Imported session").strip()[:200],
         description=str(source_assembly.get("description") or "")[:4000],
         language=language,
         recording_mode=mode,
+        participant_consent=consent_mode,
+        audio_retention_days=retention_days,
+        zero_retention=zero_retention,
+        # A zero-retention import stays unpublished until an organizer reviews it.
+        auto_organized=zero_retention,
         expected_participants=int(source_assembly.get("expected_participants") or 0),
         default_table_count=max(1, int(source_assembly.get("default_table_count") or 1)),
         analysis_instructions=str(source_assembly.get("analysis_instructions") or "")[:4000],
@@ -448,14 +476,57 @@ def import_session(
     for item in manifest.get("participants") or []:
         if not isinstance(item, dict) or not item.get("label"):
             continue
-        session.add(Participant(
+        registered_round = rounds_by_old_id.get(str(item.get("registered_round_id") or ""))
+        table_number = item.get("registered_table_number")
+        participant = Participant(
             assembly_id=assembly.id,
             label=str(item["label"])[:50],
             name=str(item.get("name") or "")[:200],
             email=str(item.get("email") or "")[:200],
             notes=str(item.get("notes") or ""),
             source=str(item.get("source") or "ORGANIZER")[:16],
-            registered_table_number=item.get("registered_table_number"),
+            registered_table_number=table_number,
+            registered_round_id=registered_round.id if registered_round else None,
+        )
+        session.add(participant)
+        session.flush()
+        if registered_round is not None:
+            table = tables_by_round.get(str(item.get("registered_round_id") or ""), {}).get(table_number)
+            if table is not None:
+                session.add(TableAssignment(
+                    round_id=registered_round.id, table_id=table.id, participant_id=participant.id
+                ))
+
+        source_consent = item.get("consent")
+        source_consent = source_consent if isinstance(source_consent, dict) else {}
+        claimed_hash = str(source_consent.get("notice_hash") or "").lower()
+        provenance = staged.notices.get(claimed_hash)
+        notice_hash = claimed_hash if provenance else "0" * 64
+        if session.get(ConsentNotice, notice_hash) is None:
+            session.add(ConsentNotice(
+                hash=notice_hash,
+                version=(provenance or {}).get("version") or "unavailable",
+                language=(provenance or {}).get("language") or language,
+                text=(provenance or {}).get("text") or "The source consent notice is unavailable; processing is restricted.",
+            ))
+            session.flush()
+        consent_round = rounds_by_old_id.get(str(source_consent.get("round_id") or ""))
+        session.add(ParticipantConsent(
+            assembly_id=assembly.id,
+            participant_id=participant.id,
+            round_id=(consent_round or registered_round).id if (consent_round or registered_round) else None,
+            table_number=source_consent.get("table_number") or table_number,
+            method=str(source_consent.get("method") or "IMPORTED")[:16],
+            notice_hash=notice_hash,
+            notice_version=(provenance or {}).get("version") or "unavailable",
+            notice_language=(provenance or {}).get("language") or language,
+            notice_read=bool(provenance and source_consent.get("notice_read")),
+            recording_consent=bool(provenance and source_consent.get("recording")),
+            transcription_consent=bool(provenance and source_consent.get("transcription")),
+            analysis_consent=bool(provenance and source_consent.get("analysis")),
+            publication_consent=bool(provenance and source_consent.get("publication")),
+            confirmed_at=_when(source_consent.get("confirmed_at")) or utcnow(),
+            withdrawn_at=_when(source_consent.get("withdrawn_at")),
         ))
         participants += 1
 

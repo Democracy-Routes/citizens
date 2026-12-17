@@ -12,6 +12,8 @@ import subprocess
 import time
 import zipfile
 
+import pytest
+
 from citizens.db.models import AppJob, Recording, Transcript
 from citizens.db.session import session_scope
 
@@ -74,7 +76,9 @@ def _transcript(texts, speaker="SPEAKER_01", provider="mistral") -> dict:
     }
 
 
-def _format1_archive(recordings: list[dict], transcripts: dict[str, dict], **assembly) -> bytes:
+def _format1_archive(
+    recordings: list[dict], transcripts: dict[str, dict], participants=None, notices=None, **assembly
+) -> bytes:
     """An archive like the one a 0.6 server writes: manifest + transcripts,
     no audio, no participants."""
     manifest = {
@@ -94,7 +98,7 @@ def _format1_archive(recordings: list[dict], transcripts: dict[str, dict], **ass
             "analysis_summary": "old summary that must not be copied",
             "tables": [{"id": f"t{n}", "number": n, "label": ""} for n in range(1, 16)],
         }],
-        "participants": [],
+        "participants": participants or [],
         "recordings": recordings,
     }
     buffer = io.BytesIO()
@@ -102,6 +106,8 @@ def _format1_archive(recordings: list[dict], transcripts: dict[str, dict], **ass
         archive.writestr("manifest.json", json.dumps(manifest))
         archive.writestr("README.txt", "x")
         archive.writestr("report.json", json.dumps({"rounds": []}))
+        for notice_hash, notice_text in (notices or {}).items():
+            archive.writestr(f"consent-notices/{notice_hash}.txt", notice_text)
         for recording_id, data in transcripts.items():
             archive.writestr(f"transcripts/{recording_id}.json", json.dumps(data))
     return buffer.getvalue()
@@ -193,7 +199,7 @@ def test_a_format_1_export_becomes_a_closed_assembly_with_merged_tables(client, 
     result = response.json()
     assert result["name"] == "Citizen Assembly - Milano Digital Week"
     assert (result["rounds"], result["tables"], result["recordings"], result["transcripts"]) == (1, 14, 5, 3)
-    assert result["audio_files"] == 0 and result["analysis_queued"] is True
+    assert result["audio_files"] == 0 and result["analysis_queued"] is False
     assert result["skipped"] == []
 
     detail = client.get(f"/api/v1/assemblies/{result['assembly_id']}").json()
@@ -224,11 +230,7 @@ def test_a_format_1_export_becomes_a_closed_assembly_with_merged_tables(client, 
             for r in table2
         ]
         assert texts == [["Prima parte del tavolo due"], ["Seconda parte del tavolo due"]]
-        jobs = [json.loads(j.payload_json) for j in session.query(AppJob).filter_by(type="ANALYZE_TABLE")]
-        # one analysis per table with a transcript, on the table's newest recording
-        assert sorted(j["recording_id"] for j in jobs) == sorted(
-            [next(r.id for r in rows if r.table_number == 1), table2[-1].id]
-        )
+        assert session.query(AppJob).filter_by(type="ANALYZE_TABLE").count() == 0
         for transcript in session.query(Transcript):
             assert transcript.provider == "mistral" and transcript.language == "it"
 
@@ -504,3 +506,77 @@ def test_extraction_stops_when_the_disk_has_no_room_for_the_audio(client, tmp_pa
     monkeypatch.setattr(space, "free_bytes", lambda root: space.MIN_FREE_BYTES + len(data) - 1)
     refused = client.post("/api/v1/assemblies/import", json={"upload_id": upload_id})
     assert refused.status_code == 507
+
+
+def test_import_preserves_consent_restrictions_without_queueing_destination_processing(client):
+    from fastapi import HTTPException
+
+    from citizens.db.models import Assembly, ConsentNotice, ParticipantConsent
+    from citizens.services import consent as consent_svc
+
+    notice_hash = "a" * 64
+    participant = {
+        "id": "old-person", "label": "P001", "name": "Synthetic person", "email": "",
+        "notes": "", "source": "TABLE_DEVICE", "registered_table_number": 1,
+        "registered_round_id": "old-round",
+        "consent": {
+            "method": "TABLE_DEVICE", "notice_version": "1", "notice_hash": notice_hash,
+            "notice_language": "en", "notice_read": True, "recording": True,
+            "transcription": False, "analysis": False, "publication": False,
+            "confirmed_at": "2026-10-01T18:00:00+00:00", "withdrawn_at": None,
+            "round_id": "old-round", "table_number": 1,
+        },
+    }
+    archive = _format1_archive(
+        MILANO[:1], {"rec-1": MILANO_TRANSCRIPTS["rec-1"]}, participants=[participant],
+        notices={notice_hash: "Synthetic source notice"}, participant_consent="optional",
+        audio_retention_days=7, zero_retention=False,
+    )
+    response = _import(client, archive)
+    assert response.status_code == 201, response.text
+    result = response.json()
+    assert result["analysis_queued"] is False and result["transcription_queued"] is False
+
+    with session_scope() as session:
+        assembly = session.get(Assembly, result["assembly_id"])
+        assert assembly.audio_retention_days == 7 and assembly.zero_retention is False
+        consent = session.query(ParticipantConsent).one()
+        assert consent.recording_consent is True
+        assert consent.transcription_consent is False and consent.analysis_consent is False
+        assert consent.publication_consent is False and consent.notice_read is True
+        assert session.get(ConsentNotice, notice_hash).text == "Synthetic source notice"
+        recording = session.query(Recording).filter_by(assembly_id=assembly.id).one()
+        consent_svc.guard_recording(session, assembly, 1, recording.round_id)
+        with pytest.raises(HTTPException, match="refused or withdrew transcription"):
+            consent_svc.guard_processing(session, recording, "transcription")
+        with pytest.raises(HTTPException, match="refused or withdrew analysis"):
+            consent_svc.guard_processing(session, recording, "analysis")
+        assert consent_svc.quotations_withheld_tables(session, assembly, recording.round_id) == {1}
+        assert session.query(AppJob).count() == 0
+
+
+def test_legacy_participant_without_notice_provenance_is_imported_as_restricted(client):
+    from fastapi import HTTPException
+
+    from citizens.db.models import Assembly, ParticipantConsent
+    from citizens.services import consent as consent_svc
+
+    participant = {
+        "id": "old-person", "label": "P001", "name": "Legacy person", "email": "",
+        "registered_table_number": 1, "registered_round_id": "old-round", "consent": None,
+    }
+    archive = _format1_archive(MILANO[:1], {}, participants=[participant], zero_retention=True)
+    response = _import(client, archive)
+    assert response.status_code == 201, response.text
+    with session_scope() as session:
+        assembly = session.get(Assembly, response.json()["assembly_id"])
+        consent = session.query(ParticipantConsent).one()
+        assert consent.notice_read is False
+        assert not any((consent.recording_consent, consent.transcription_consent,
+                        consent.analysis_consent, consent.publication_consent))
+        assert assembly.zero_retention is True and assembly.report_published_at is None
+        recording = session.query(Recording).filter_by(assembly_id=assembly.id).one()
+        with pytest.raises(HTTPException, match="refused to be recorded"):
+            consent_svc.guard_recording(session, assembly, 1, recording.round_id)
+        with pytest.raises(HTTPException, match="refused or withdrew transcription"):
+            consent_svc.guard_processing(session, recording, "transcription")

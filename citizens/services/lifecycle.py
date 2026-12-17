@@ -14,7 +14,7 @@ import json
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from citizens.db.models import Assembly, Recording
+from citizens.db.models import Assembly, AuditEvent, Recording
 from citizens.db.models.base import utcnow
 from citizens.logging_setup import get_logger
 from citizens.services.audit import record_audit_event
@@ -31,6 +31,17 @@ __all__ = [
     "reopen_assembly",
     "snapshot_final_report",
 ]
+
+
+def report_explicitly_withdrawn(session: Session, assembly: Assembly) -> bool:
+    latest = session.execute(
+        select(AuditEvent).where(
+            AuditEvent.object_type == "assembly",
+            AuditEvent.object_id == assembly.id,
+            AuditEvent.event.in_(("report_published", "report_unpublished")),
+        ).order_by(AuditEvent.created_at.desc(), AuditEvent.id.desc()).limit(1)
+    ).scalar_one_or_none()
+    return latest is not None and latest.event == "report_unpublished"
 
 
 def snapshot_final_report(

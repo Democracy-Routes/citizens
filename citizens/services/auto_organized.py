@@ -93,12 +93,15 @@ def finalize(session: Session, assembly: Assembly, *, polis_on: bool) -> dict:
         )
     lifecycle.snapshot_final_report(session, assembly)
     now = utcnow()
-    assembly.report_published_at = assembly.report_published_at or now
+    withdrawn = lifecycle.report_explicitly_withdrawn(session, assembly)
+    if not withdrawn:
+        assembly.report_published_at = assembly.report_published_at or now
     assembly.auto_finalized_at = now
-    record_audit_event(
-        session, "report_published", "assembly", assembly.id,
-        actor=SYSTEM_ACTOR, data={"automatic": True},
-    )
+    if not withdrawn:
+        record_audit_event(
+            session, "report_published", "assembly", assembly.id,
+            actor=SYSTEM_ACTOR, data={"automatic": True},
+        )
     record_audit_event(
         session, "session_auto_finalized", "assembly", assembly.id,
         actor=SYSTEM_ACTOR, data={"findings_approved": approved},

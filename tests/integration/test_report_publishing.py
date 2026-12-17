@@ -131,3 +131,24 @@ def test_delete_assembly_purges_stored_audio(client, settings_env):
     assert client.delete(f"/api/v1/assemblies/{assembly['id']}").status_code in (200, 204)
     assert not (root / "recordings" / assembly["id"]).exists()
     assert not (root / "assembled" / assembly["id"]).exists()
+
+
+def test_unpublish_overrides_automatic_availability_until_republication(client):
+    assembly = client.post("/api/v1/assemblies", json={
+        "name": "TEST Withdraw automatic report", "default_table_count": 1,
+        "recording_mode": "independent",
+        "rounds": [{"title": "R1", "question": "Q", "duration_minutes": 10}],
+    }).json()
+    headers = _join(client, assembly, "10.9.9.2")
+    assert client.post(f"/api/v1/assemblies/{assembly['id']}/close").status_code == 200
+    assert client.get("/api/v1/public/recorder/report", headers=headers).status_code == 200
+
+    assert client.delete(f"/api/v1/assemblies/{assembly['id']}/report/publish").status_code == 204
+    assert client.get("/api/v1/public/recorder/report", headers=headers).status_code == 404
+    assert client.get("/api/v1/public/recorder/report.pdf", headers=headers).status_code == 404
+    status = client.get("/api/v1/public/recorder/status", headers=headers).json()
+    assert status["report_available"] is False
+
+    assert client.post(f"/api/v1/assemblies/{assembly['id']}/report/publish").status_code == 200
+    assert client.get("/api/v1/public/recorder/report", headers=headers).status_code == 200
+    assert client.get("/api/v1/public/recorder/report.pdf", headers=headers).status_code == 200

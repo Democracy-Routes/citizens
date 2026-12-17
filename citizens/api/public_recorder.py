@@ -1315,6 +1315,10 @@ def _report_available(
 ) -> bool:
     """Published explicitly — or, for independent assemblies, every table has
     completed every round (the organizer may still publish earlier)."""
+    from citizens.services.lifecycle import report_explicitly_withdrawn
+
+    if report_explicitly_withdrawn(session, assembly):
+        return False
     if assembly.report_published_at is not None:
         return True
     if assembly.recording_mode != "independent":

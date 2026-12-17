@@ -630,24 +630,38 @@ def missing_sequences(session: Session, recording: Recording) -> list[int]:
 
 
 def complete_recording(session: Session, recording: Recording, total_chunks: int) -> dict:
+    stored = set(session.execute(
+        select(AudioChunk.sequence_number).where(AudioChunk.recording_id == recording.id)
+    ).scalars())
+    received_high_water = max(stored) + 1 if stored else 0
+    if recording.total_chunks is not None and total_chunks < recording.total_chunks:
+        raise HTTPException(status_code=409, detail="Completion cannot exclude previously declared audio")
+    if total_chunks < received_high_water:
+        raise HTTPException(status_code=409, detail="Completion cannot exclude audio already received")
+    if recording.state in CONTINUABLE_STATES and recording.total_chunks != total_chunks:
+        raise HTTPException(status_code=409, detail="Use the recording's continuation for later audio")
+
     if recording.state == "RECORDING":
         transition(recording, "FINALIZING")
     elif recording.state == "UPLOAD_INCOMPLETE":
         transition(recording, "WAITING_FOR_CHUNKS")  # the phone came back
-    elif recording.state not in ("FINALIZING", "WAITING_FOR_CHUNKS"):
+    elif recording.state not in ("FINALIZING", "WAITING_FOR_CHUNKS", *CONTINUABLE_STATES):
         raise HTTPException(status_code=409, detail=f"Recording is {recording.state}")
 
     recording.total_chunks = total_chunks
     recording.ended_at = recording.ended_at or utcnow()
     missing = missing_sequences(session, recording)
     if missing:
-        transition(recording, "WAITING_FOR_CHUNKS")
+        if recording.state != "WAITING_FOR_CHUNKS":
+            transition(recording, "WAITING_FOR_CHUNKS")
         log.info(
             "recording_waiting_for_chunks",
             recording_id=recording.id,
             missing=len(missing),
         )
         return {"state": recording.state, "missing_sequences": missing}
+    if recording.state in CONTINUABLE_STATES:
+        return {"state": recording.state, "missing_sequences": []}
 
     transition(recording, "ASSEMBLING")
     enqueue_job(session, "ASSEMBLE_AUDIO", {"recording_id": recording.id})
@@ -748,7 +762,11 @@ def close_server_side(session: Session, recording: Recording, closed_by: str) ->
 
 
 def late_audio_target(
-    session: Session, recording: Recording, sequence_number: int, segment_number: int = 0
+    session: Session,
+    recording: Recording,
+    sequence_number: int,
+    segment_number: int = 0,
+    allocate: bool = True,
 ) -> tuple[Recording, int]:
     """Where a chunk the phone sends under this recording's id belongs.
 
@@ -772,6 +790,8 @@ def late_audio_target(
         closed = assembly is not None and assembly.closed_at is not None
         if closed or recording.audio_deleted_at is not None:
             raise HTTPException(status_code=409, detail="This assembly has been closed by the organizer")
+        if not allocate:
+            return recording, sequence_number
         return _open_continuation(session, recording, sequence_number, segment_number)
     raise HTTPException(status_code=409, detail=f"Recording is {recording.state}")
 
@@ -851,13 +871,15 @@ def continuation_chain(session: Session, recording: Recording) -> list[Recording
     return chain
 
 
-def _chunk_entries(session: Session, recording: Recording) -> list[tuple[int, int, str]] | None:
-    """(sequence, size, sha256) of a recording's chunks: the rows while they
-    exist, manifest.json once they are reclaimed. None when neither is there."""
+def _chunk_entries(session: Session, recording: Recording) -> list[tuple[int, int, str, int]] | None:
+    """(sequence, size, sha256, segment) from rows or the reclaimed manifest."""
     rows = [
-        (row.sequence_number, row.size_bytes, row.sha256)
+        (row.sequence_number, row.size_bytes, row.sha256, row.segment_number)
         for row in session.execute(
-            select(AudioChunk.sequence_number, AudioChunk.size_bytes, AudioChunk.sha256)
+            select(
+                AudioChunk.sequence_number, AudioChunk.size_bytes,
+                AudioChunk.sha256, AudioChunk.segment_number,
+            )
             .where(AudioChunk.recording_id == recording.id)
             .order_by(AudioChunk.sequence_number.asc())
         )
@@ -870,9 +892,43 @@ def _chunk_entries(session: Session, recording: Recording) -> list[tuple[int, in
     ) / "manifest.json"
     try:
         chunks = json.loads(path.read_text())["chunks"]
-        return [(int(c["sequence"]), int(c["size"]), str(c["sha256"])) for c in chunks]
+        return [
+            (int(c["sequence"]), int(c["size"]), str(c["sha256"]), int(c.get("segment", 0)))
+            for c in chunks
+        ]
     except (OSError, ValueError, KeyError, TypeError):
         return None
+
+
+def duplicate_chunk_receipt(
+    session: Session,
+    recording: Recording,
+    sequence_number: int,
+    segment_number: int,
+    client_sha256: str,
+) -> dict | None:
+    """Resolve a phone sequence across closed links before allocating audio."""
+    shift = 0
+    for link in continuation_chain(session, recording):
+        shift += link.late_seq_shift or 0
+        entries = _chunk_entries(session, link)
+        if entries is None:
+            continue
+        header_chunks = link.late_header_chunks or 0
+        for stored_sequence, stored_size, stored_sha256, stored_segment in entries:
+            if stored_sequence < header_chunks or stored_sequence - shift != sequence_number:
+                continue
+            if ((client_sha256 and stored_sha256 != client_sha256.lower())
+                    or stored_segment != segment_number):
+                raise HTTPException(status_code=409, detail="Sequence already stored with different content")
+            return {
+                "acknowledged": True,
+                "duplicate": True,
+                "sequence_number": sequence_number,
+                "sha256": stored_sha256,
+                "size_bytes": stored_size,
+            }
+    return None
 
 
 def _continued_status(session: Session, recording: Recording) -> dict | None:
@@ -884,7 +940,7 @@ def _continued_status(session: Session, recording: Recording) -> dict | None:
     if len(chain) < 2:
         return None
     root = get_settings().app_persistent_storage
-    entries: list[tuple[int, int, str]] = []
+    entries: list[tuple[int, int, str, int]] = []
     shift = 0
     available = True
     for link in chain:
@@ -894,13 +950,14 @@ def _continued_status(session: Session, recording: Recording) -> dict | None:
             return None
         header_chunks = link.late_header_chunks or 0
         entries.extend(
-            (seq - shift, size, sha) for seq, size, sha in link_entries if seq >= header_chunks
+            (seq - shift, size, sha, segment)
+            for seq, size, sha, segment in link_entries if seq >= header_chunks
         )
         available = available and link.audio_deleted_at is None and bool(link.canonical_audio_path) \
             and (root / link.canonical_audio_path).is_file()
     entries.sort()
     last = chain[-1]
-    manifest = "".join(f"{seq}:{size}:{sha}\n" for seq, size, sha in entries)
+    manifest = "".join(f"{seq}:{size}:{sha}\n" for seq, size, sha, _segment in entries)
     return {
         "recording_id": recording.id,
         "state": last.state,
@@ -910,7 +967,7 @@ def _continued_status(session: Session, recording: Recording) -> dict | None:
         "error_code": last.error_code,
         "duration_seconds": sum(link.duration_seconds or 0 for link in chain) or None,
         "audio_manifest_sha256": hashlib.sha256(manifest.encode()).hexdigest() if entries else None,
-        "audio_manifest_bytes": sum(size for _, size, _ in entries) if entries else None,
+        "audio_manifest_bytes": sum(size for _, size, _sha, _segment in entries) if entries else None,
         "audio_available": available,
         "continued_by": last.id,
     }

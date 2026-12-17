@@ -240,6 +240,10 @@ def delete_recording_audio(session: Session, recording: Recording) -> int:
     directory = recording_dir(
         root, recording.assembly_id, recording.round_id, recording.table_id, recording.id
     )
+    for header_path in directory.glob("late-header-*.bin"):
+        if header_path.is_file():
+            freed += header_path.stat().st_size
+            header_path.unlink()
     chunks_dir = directory / "chunks"
     if chunks_dir.is_dir():
         try:

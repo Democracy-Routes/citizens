@@ -342,6 +342,11 @@ async def upload_chunk(
         stt = live_stt_snapshot()
         recorder_session = _session_from_authorization(session, authorization)
         recording = rec_svc.get_session_recording(session, recorder_session, recording_id)
+        receipt = rec_svc.duplicate_chunk_receipt(
+            session, recording, sequence_number, x_chunk_segment, x_chunk_sha256
+        )
+        if receipt is not None:
+            return receipt, recording.id, "", stt, recording.assembly_id, False, None, None
         # a recording the server has finished: the phone's later chunks go
         # into its continuation, under the continuation's sequence numbers
         recording, sequence = rec_svc.late_audio_target(
@@ -385,7 +390,9 @@ def uploaded_parts(recording_id: str, sequence_number: int, recorder_session: Re
     from citizens.services.multipart_audio import part_status
 
     recording = rec_svc.get_session_recording(session, recorder_session, recording_id)
-    recording, sequence = rec_svc.late_audio_target(session, recording, sequence_number)
+    recording, sequence = rec_svc.late_audio_target(
+        session, recording, sequence_number, allocate=False
+    )
     return part_status(session, recording, sequence)
 
 
@@ -415,6 +422,11 @@ async def upload_part(
         stt = live_stt_snapshot()
         recorder_session = _session_from_authorization(session, authorization)
         recording = rec_svc.get_session_recording(session, recorder_session, recording_id)
+        receipt = rec_svc.duplicate_chunk_receipt(
+            session, recording, sequence_number, x_chunk_segment, x_chunk_sha256
+        )
+        if receipt is not None:
+            return receipt, recording.assembly_id, "", stt, False, None, None, recording.id
         recording, sequence = rec_svc.late_audio_target(
             session, recording, sequence_number, x_chunk_segment
         )
@@ -463,6 +475,11 @@ def finalize_uploaded_chunk(
     if not 0 <= x_chunk_segment <= rec_svc.MAX_SEGMENT_NUMBER:
         raise HTTPException(status_code=422, detail="Invalid segment number")
     recording = rec_svc.get_session_recording(session, recorder_session, recording_id)
+    receipt = rec_svc.duplicate_chunk_receipt(
+        session, recording, sequence_number, x_chunk_segment, ""
+    )
+    if receipt is not None:
+        return receipt
     recording, sequence = rec_svc.late_audio_target(
         session, recording, sequence_number, x_chunk_segment
     )

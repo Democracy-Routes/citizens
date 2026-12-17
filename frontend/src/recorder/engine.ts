@@ -223,32 +223,49 @@ export class RecorderEngine {
 				error instanceof Error ? error.name : '',
 			)
 		}
-		const started = await recorderApi.start(token, roundId, mimeType)
-		this.state.recordingId = started.recording_id
-		this.state.startedAt = Date.now()
-		this.state.phase = 'recording'
-		clientLog('info', 'recording_started', { recordingId: started.recording_id, mimeType })
+		let canCancelEmpty = false
+		try {
+			const started = await recorderApi.start(token, roundId, mimeType)
+			canCancelEmpty = true
+			this.state.recordingId = started.recording_id
+			this.state.startedAt = Date.now()
+			await idb.putRecording({
+				recordingId: started.recording_id,
+				assemblyId,
+				roundId,
+				tableNumber,
+				mimeType,
+				startedAt: this.state.startedAt,
+				finishedAt: null,
+				totalChunks: null,
+				serverComplete: false,
+			})
 
-		await idb.putRecording({
-			recordingId: started.recording_id,
-			assemblyId,
-			roundId,
-			// this recording's table, not the phone's current one: a phone can
-			// record table 3, be handed to table 7 later, and still hold the
-			// first recording's audio locally
-			tableNumber,
-			mimeType,
-			startedAt: this.state.startedAt,
-			finishedAt: null,
-			totalChunks: null,
-			serverComplete: false,
-		})
-
-		this.mimeType = mimeType
-		this.attachRecorder(this.stream).start(CHUNK_INTERVAL_MS)
-		this.lastChunkAt = Date.now()
-		this.startMonitors()
-		this.runUploader()
+			this.mimeType = mimeType
+			canCancelEmpty = false
+			this.attachRecorder(this.stream!).start(CHUNK_INTERVAL_MS)
+			this.state.phase = 'recording'
+			this.lastChunkAt = Date.now()
+			clientLog('info', 'recording_started', { recordingId: started.recording_id, mimeType })
+			this.startMonitors()
+			this.runUploader()
+		} catch (error) {
+			if (canCancelEmpty && this.state.recordingId) {
+				try { await recorderApi.cancelEmpty(token, this.state.recordingId) } catch { /* retain the local error */ }
+			}
+			if (this.mediaRecorder && this.mediaRecorder.state !== 'inactive') {
+				try { this.mediaRecorder.stop() } catch { /* already stopped */ }
+			}
+			for (const track of this.stream?.getTracks() ?? []) {
+				track.onended = null
+				track.onmute = null
+				track.onunmute = null
+				track.stop()
+			}
+			this.stream = null
+			this.state.phase = 'failed'
+			throw error
+		}
 	}
 
 	/** One MediaRecorder session on `stream`, wired to this recording.

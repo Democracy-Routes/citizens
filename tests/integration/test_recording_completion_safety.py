@@ -1,4 +1,5 @@
-# Audit-only adversarial reproducers for unchanged candidate aa27cc1.
+# SPDX-FileCopyrightText: 2026 Philip <philip@decentsoftwa.re>
+# SPDX-License-Identifier: AGPL-3.0-or-later
 import hashlib
 import re
 import subprocess
@@ -180,3 +181,23 @@ def test_AUDIT_REC_104_authorized_deletion_removes_audio_bearing_recovery_header
         "decoded_samples_after_delete": len(after) // 2,
         "seconds_after_delete": len(after) / 32000,
     }
+
+
+def test_empty_start_can_be_cancelled_but_audio_cannot(audit_recorder, tmp_path):
+    client = audit_recorder["client"]
+    recording_id = audit_recorder["id"]
+    endpoint = f"/api/v1/public/recorder/recordings/{recording_id}/cancel-empty"
+    cancelled = client.post(endpoint, headers=audit_recorder["headers"])
+    assert cancelled.status_code == 200
+    assert cancelled.json()["state"] == "UPLOAD_INCOMPLETE"
+    assert client.post(endpoint, headers=audit_recorder["headers"]).status_code == 409
+
+
+def test_cannot_cancel_a_recording_after_audio_arrives(audit_recorder, tmp_path):
+    assert upload(audit_recorder, 0, media(tmp_path, seconds=1)).status_code == 200
+    response = audit_recorder["client"].post(
+        f"/api/v1/public/recorder/recordings/{audit_recorder['id']}/cancel-empty",
+        headers=audit_recorder["headers"],
+    )
+    assert response.status_code == 409
+    assert status(audit_recorder)["state"] == "RECORDING"

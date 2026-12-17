@@ -14,14 +14,19 @@
  * knows which call failed. These tests run the real engine.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { idb } from '../../frontend/src/recorder/idb'
 
 const start = vi.fn()
+const cancelEmpty = vi.fn()
 
 vi.mock('../../frontend/src/recorder/api', async () => {
 	const actual = await vi.importActual<Record<string, unknown>>(
 		'../../frontend/src/recorder/api',
 	)
-	return { ...actual, recorderApi: { start: (...a: unknown[]) => start(...a) } }
+	return { ...actual, recorderApi: {
+		start: (...a: unknown[]) => start(...a),
+		cancelEmpty: (...a: unknown[]) => cancelEmpty(...a),
+	} }
 })
 vi.mock('../../frontend/src/recorder/idb', () => ({
 	idb: {
@@ -41,10 +46,15 @@ const { MicrophoneError } = await import('../../frontend/src/recorder/errors')
 const { RecorderApiError } = await import('../../frontend/src/recorder/api')
 
 const getUserMedia = vi.fn()
+const track = { stop: vi.fn(), onended: null, onmute: null, onunmute: null }
+let lastEngine: InstanceType<typeof RecorderEngine>
 
 beforeEach(() => {
 	start.mockReset()
-	getUserMedia.mockReset().mockResolvedValue({ getTracks: () => [] })
+	cancelEmpty.mockReset().mockResolvedValue({ state: 'UPLOAD_INCOMPLETE' })
+	track.stop.mockClear()
+	vi.mocked(idb.putRecording).mockResolvedValue('rec-1')
+	getUserMedia.mockReset().mockResolvedValue({ getTracks: () => [track], getAudioTracks: () => [track] })
 	Object.defineProperty(navigator, 'mediaDevices', {
 		value: { getUserMedia: (...a: unknown[]) => getUserMedia(...a) },
 		configurable: true,
@@ -52,7 +62,10 @@ beforeEach(() => {
 	// enough of a MediaRecorder for start() to get past the format check
 	class FakeMediaRecorder {
 		static isTypeSupported = () => true
+		state = 'recording'
 		ondataavailable: unknown = null
+		onerror: unknown = null
+		onstop: unknown = null
 		start = vi.fn()
 		stop = vi.fn()
 	}
@@ -61,6 +74,7 @@ beforeEach(() => {
 
 async function startAndCatch(): Promise<unknown> {
 	const engine = new RecorderEngine()
+	lastEngine = engine
 	try {
 		await engine.start('token', 'round-1', 'assembly-1')
 		return null
@@ -100,6 +114,8 @@ describe('when the server refuses', () => {
         expect(error).not.toBeInstanceOf(MicrophoneError)
 		expect(error).toBeInstanceOf(RecorderApiError)
 		expect((error as Error).message).toBe(refusal)
+		expect(track.stop).toHaveBeenCalled()
+		expect(lastEngine.state.phase).toBe('failed')
 	})
 
 	it('keeps the server’s own wording, which is written to be read', async () => {
@@ -111,14 +127,29 @@ describe('when the server refuses', () => {
 	})
 })
 
+describe('when local persistence fails after the server started', () => {
+	it('stops the microphone and cancels only the empty server recording', async () => {
+		start.mockResolvedValue({ recording_id: 'rec-1' })
+		vi.mocked(idb.putRecording).mockRejectedValue(new Error('quota full'))
+
+		const error = await startAndCatch()
+
+		expect((error as Error).message).toBe('quota full')
+		expect(cancelEmpty).toHaveBeenCalledWith('token', 'rec-1')
+		expect(track.stop).toHaveBeenCalled()
+		expect(lastEngine.state.phase).toBe('failed')
+	})
+})
+
 describe('a successful start', () => {
 	it('opens the microphone before asking the server', async () => {
 		// the order matters: asking first would leave a recording on the server
 		// that no microphone is feeding
 		start.mockResolvedValue({ recording_id: 'rec-1' })
 
-		await startAndCatch()
+		const error = await startAndCatch()
 
+		expect(error).toBeNull()
 		expect(getUserMedia).toHaveBeenCalled()
 		expect(start).toHaveBeenCalledWith('token', 'round-1', expect.any(String))
 	})

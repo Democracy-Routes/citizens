@@ -449,6 +449,8 @@ export class RecorderApiError extends Error {
 	}
 }
 
+const REQUEST_TIMEOUT_MS = 60_000
+
 async function request<T>(
 	method: string,
 	path: string,
@@ -468,32 +470,45 @@ async function request<T>(
 		headers['Content-Type'] = 'application/json'
 		body = JSON.stringify(options.json)
 	}
-	const response = await fetch(appBase() + path, {
-		method, headers, body, ...(options.keepalive ? { keepalive: true } : {}),
-	})
-	if (!response.ok) {
-		let detail = `HTTP ${response.status}`
-		try {
-			const data = await response.json()
-			if (data && typeof data.detail === 'string') detail = data.detail
-		} catch {
-			/* not JSON */
+	const controller = new AbortController()
+	const timeout = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+	try {
+		const response = await fetch(appBase() + path, {
+			method, headers, body, signal: controller.signal,
+			...(options.keepalive ? { keepalive: true } : {}),
+		})
+		if (!response.ok) {
+			let detail = `HTTP ${response.status}`
+			try {
+				const data = await response.json()
+				if (data && typeof data.detail === 'string') detail = data.detail
+			} catch {
+				/* not JSON */
+			}
+			throw new RecorderApiError(response.status, detail)
 		}
-		throw new RecorderApiError(response.status, detail)
+		return (await response.json()) as T
+	} finally {
+		window.clearTimeout(timeout)
 	}
-	return (await response.json()) as T
 }
 
 /** A PDF behind a bearer. The URL is identical for every assembly — only the
  * token says which one — so a cached copy would be another session's report.
  * The server sends no-store; this is the second lock on that door. */
 async function pdfOf(path: string, token: string): Promise<Blob> {
-	const response = await fetch(appBase() + path, {
-		headers: { Authorization: `Bearer ${token}` },
-		cache: 'no-store',
-	})
-	if (!response.ok) throw new RecorderApiError(response.status, `HTTP ${response.status}`)
-	return response.blob()
+	const controller = new AbortController()
+	const timeout = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+	try {
+		const response = await fetch(appBase() + path, {
+			headers: { Authorization: `Bearer ${token}` },
+			cache: 'no-store', signal: controller.signal,
+		})
+		if (!response.ok) throw new RecorderApiError(response.status, `HTTP ${response.status}`)
+		return await response.blob()
+	} finally {
+		window.clearTimeout(timeout)
+	}
 }
 
 export const recorderApi = {
@@ -619,6 +634,8 @@ export const recorderApi = {
 			token,
 			json: { round_id: roundId, mime_type: mimeType },
 		}),
+	cancelEmpty: (token: string, recordingId: string) =>
+		request<{ state: string }>('POST', `/api/v1/public/recorder/recordings/${recordingId}/cancel-empty`, { token }),
 
 	uploadChunk: (token: string, recordingId: string, seq: number, blob: Blob, sha256: string, segment = 0) =>
 		request<{ acknowledged: boolean; duplicate: boolean }>(

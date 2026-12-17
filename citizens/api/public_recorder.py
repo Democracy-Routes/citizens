@@ -45,6 +45,7 @@ from citizens.services.audit import record_audit_event
 from citizens.services.live_captions import LIVE_CAPTIONS
 from citizens.services.provider_config import data_handling_summary, live_stt_snapshot
 from citizens.services.recording import MAX_CHUNK_BYTES, RERECORDABLE_STATES
+from citizens.services.recording_states import transition
 from citizens.services.table_recordings import recording_slots, slot_label
 from citizens.storage.paths import device_log_path
 
@@ -256,6 +257,19 @@ class StartIn(BaseModel):
 def start(data: StartIn, recorder_session: RecorderSess, session: DB):
     recording = rec_svc.start_recording(session, recorder_session, data.round_id, data.mime_type)
     return {"recording_id": recording.id, "state": recording.state}
+
+
+@router.post("/recorder/recordings/{recording_id}/cancel-empty")
+def cancel_empty(recording_id: str, recorder_session: RecorderSess, session: DB):
+    recording = rec_svc.get_session_recording(session, recorder_session, recording_id)
+    if recording.recorder_session_id != recorder_session.id:
+        raise HTTPException(status_code=404, detail="Recording not found")
+    if (recording.state != "RECORDING" or recording.received_chunks != 0
+            or rec_svc.audio_bytes_for_recording(session, recording.id) != 0):
+        raise HTTPException(status_code=409, detail="Only a new recording with no audio can be cancelled")
+    transition(recording, "UPLOAD_INCOMPLETE")
+    live_source.release(session, recording)
+    return {"state": recording.state}
 
 
 async def _read_capped_body(request: Request, limit: int = MAX_CHUNK_BYTES) -> bytes:

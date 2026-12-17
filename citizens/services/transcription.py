@@ -190,10 +190,7 @@ def transcribe_recording(
 
     if assembly is not None and assembly.language_auto:
         detected = normalized.language
-        if detect and not detected:
-            # the engine said nothing (observed with Mistral on 2026-10-11: an
-            # Italian table summarised in English): ask the analysis model
-            # from the text — an HTTP call, made before any further query
+        if detect and not detected and provider_config.get_setting(store, "analysis_enabled") == "1":
             detected = detect_language_from_text(
                 store, " ".join(segment.text for segment in normalized.segments)
             )

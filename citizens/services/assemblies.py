@@ -403,6 +403,9 @@ def copy_previous_assignments(session: Session, round_: Round) -> None:
 def move_assignment(session: Session, round_: Round, participant_id: str, to_table_id: str) -> None:
     if to_table_id not in {t.id for t in round_.tables}:
         raise HTTPException(status_code=422, detail="Table does not belong to this round")
+    participant = session.get(Participant, participant_id)
+    if participant is None or participant.assembly_id != round_.assembly_id:
+        raise HTTPException(status_code=404, detail="Participant not found")
     assignment = session.execute(
         select(TableAssignment).where(
             TableAssignment.round_id == round_.id,

@@ -152,7 +152,7 @@ def test_when_the_engine_names_no_language_the_text_decides(client, tmp_path, mo
     """Observed on 2026-10-11: Mistral returned no language and an Italian
     table was summarised in English. The analysis model reads the text."""
     store = MemoryStore({"deepgram_api_key": "dg-test", "stt_provider": "deepgram",
-                         "stt_batch_enabled": "1", "analysis_enabled": "0",
+                         "stt_batch_enabled": "1", "analysis_enabled": "1",
                          "analysis_api_key": "sk-test", "analysis_base_url": "https://llm.test/v1",
                          "analysis_model": "test-model"})
     monkeypatch.setattr("citizens.services.provider_config.default_store", lambda: store)
@@ -175,6 +175,7 @@ def test_when_the_engine_names_no_language_the_text_decides(client, tmp_path, mo
         return "Italian (it)."
 
     monkeypatch.setattr("citizens.providers.analysis.openai_compat._chat", fake_chat)
+    monkeypatch.setattr("citizens.jobs.handlers._maybe_enqueue_analysis", lambda *args: None)
     audio = tmp_path / "s.webm"
     subprocess.run(
         ["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=1",
@@ -204,3 +205,42 @@ def test_a_text_too_short_or_an_unclear_answer_changes_nothing(monkeypatch):
                         lambda *args: (_ for _ in ()).throw(RuntimeError("down")))
     assert detect_language_from_text(store, "Buongiorno a tutti, oggi parliamo di mobilità.") == ""
     assert detect_language_from_text(MemoryStore(), "Buongiorno a tutti, oggi parliamo di mobilità.") == ""
+
+
+def test_no_language_fallback_leaves_the_server_when_analysis_is_disabled(client, tmp_path, monkeypatch):
+    store = MemoryStore({
+        "deepgram_api_key": "dg-test", "stt_provider": "deepgram", "stt_batch_enabled": "1",
+        "analysis_enabled": "0", "analysis_api_key": "sk-test",
+        "analysis_base_url": "https://llm.test/v1", "analysis_model": "test-model",
+    })
+    monkeypatch.setattr("citizens.services.provider_config.default_store", lambda: store)
+    spoken = NormalizedTranscript(
+        provider="deepgram", model="nova-3", language="",
+        segments=[NormalizedSegment(
+            speaker="SPEAKER_01", start=0.2, end=4.0,
+            text="Buongiorno a tutti, oggi parliamo della mobilità nel nostro quartiere.",
+        )], raw={},
+    )
+    monkeypatch.setattr(
+        "citizens.services.transcription.deepgram_provider.transcribe_file",
+        lambda api_key, path, mime, language, model="": spoken,
+    )
+    monkeypatch.setattr(
+        "citizens.services.transcription.detect_language_from_text",
+        lambda *args: (_ for _ in ()).throw(AssertionError("external fallback called")),
+    )
+    audio = tmp_path / "s.webm"
+    subprocess.run(
+        ["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=1",
+         "-c:a", "libopus", str(audio)], check=True, timeout=120,
+    )
+    made = client.post("/api/v1/sessions/record-now", json={"language": "en"}).json()
+    token = re.search(r"#/join/(.+)$", made["recorder_url"]).group(1)
+    joined = client.post("/api/v1/public/join", json={"token": token},
+                         headers={"X-Forwarded-For": "10.11.0.6"}).json()
+    headers = {"Authorization": f"Bearer {joined['session_token']}"}
+
+    first = _record(client, headers, made["session_id"], audio.read_bytes())
+
+    assert _wait(client, headers, first) == "TRANSCRIBED"
+    assert client.get(f"/api/v1/assemblies/{made['container_id']}").json()["language"] == "en"

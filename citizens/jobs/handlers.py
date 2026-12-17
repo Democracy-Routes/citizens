@@ -146,7 +146,7 @@ def _maybe_enqueue_transcription(session: Session, recording: Recording) -> None
     if recording.transcript_deleted_at is not None:
         return
     try:
-        consent_svc.guard_processing(recording, "transcription")
+        consent_svc.guard_processing(session, recording, "transcription")
     except HTTPException:
         log.info("transcription_consent_refused", recording_id=recording_id)
         return
@@ -360,7 +360,7 @@ def _maybe_enqueue_analysis(session: Session, recording: Recording) -> None:
     logged and left to the sweep, never fatal to the transcription job."""
     recording_id = recording.id
     try:
-        consent_svc.guard_processing(recording, "analysis")
+        consent_svc.guard_processing(session, recording, "analysis")
     except HTTPException:
         log.info("analysis_consent_refused", recording_id=recording_id)
         return

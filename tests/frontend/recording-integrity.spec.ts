@@ -33,6 +33,7 @@ it('matches the real ordered manifest before allowing cleanup', async () => {
 	expect(engine.state.phase).toBe('done')
 	expect(meta.serverComplete).toBe(true)
 	expect(meta.verificationVersion).toBe(1)
+	expect(meta.verifiedChunks).toBe(1)
 })
 
 it.each(['hash', 'size', 'count', 'deleted', 'local_gap', 'capture_incomplete', 'legacy'])('keeps local audio on %s', async (failure) => {

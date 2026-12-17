@@ -22,10 +22,11 @@ vi.mock('../../frontend/src/recorder/idb', async () => {
   return { ...actual, idb: {
     getRecordings: vi.fn(), putRecording: vi.fn(), chunksFor: vi.fn(), putChunk: vi.fn(),
     countFor: vi.fn().mockResolvedValue(0), deleteChunksFor: vi.fn(), deleteRecording: vi.fn(),
+    deleteVerifiedRecording: vi.fn(),
   } }
 })
 
-const { RecorderEngine } = await import('../../frontend/src/recorder/engine')
+const { RecorderEngine, clearSynchronizedRecordings } = await import('../../frontend/src/recorder/engine')
 const { idb } = await import('../../frontend/src/recorder/idb')
 
 type FakeRecorder = {
@@ -74,11 +75,23 @@ beforeEach(() => {
     if (readError) throw new Error('IndexedDB unavailable')
     return [...chunks]
   })
-  vi.mocked(idb.putChunk).mockImplementation(async chunk => {
+  vi.mocked(idb.putChunk).mockImplementation(async (chunk, overwrite = true) => {
     const index = chunks.findIndex(c => c.key === chunk.key)
+    if (!overwrite && index >= 0) throw new Error('sequence already exists')
     if (index >= 0) chunks[index] = { ...chunk }
     else chunks.push({ ...chunk })
     return chunk.key
+  })
+  vi.mocked(idb.deleteVerifiedRecording).mockImplementation(async (id, expectedChunks) => {
+    const selected = chunks.filter(c => c.recordingId === id).sort((a, b) => a.seq - b.seq)
+    const meta = recordings.find(r => r.recordingId === id)
+    const verified = meta?.verifiedChunks ?? meta?.totalChunks
+    if (!meta?.serverComplete || meta.captureIncomplete || verified !== expectedChunks
+      || meta.totalChunks !== expectedChunks || selected.length !== expectedChunks
+      || selected.some((chunk, index) => chunk.seq !== index)) return false
+    chunks = chunks.filter(c => c.recordingId !== id)
+    recordings = recordings.filter(r => r.recordingId !== id)
+    return true
   })
   vi.mocked(idb.deleteChunksFor).mockImplementation(async id => { chunks = chunks.filter(c => c.recordingId !== id) })
   vi.mocked(idb.deleteRecording).mockImplementation(async id => { recordings = recordings.filter(r => r.recordingId !== id) })
@@ -142,6 +155,36 @@ describe('recording completion safety', () => {
     await recovered.resumeSync('token', recordings[0])
     await flushPromises()
     expect(complete).not.toHaveBeenCalled()
+  })
+
+  it('AUDIT-REC-004 stale verification cannot delete audio appended by another live tab', async () => {
+    recordings = [metadata({ totalChunks: 1, finishedAt: 2, serverComplete: true, verificationVersion: 1 })]
+    chunks = [0, 1].map(seq => ({ key: `audit-rec:${seq}`, recordingId: 'audit-rec', seq,
+      blob: new Blob([seq === 0 ? 'A' : 'B']), sha256: String(seq), sizeBytes: 1,
+      createdAt: seq + 1, acked: true, attempts: 1 }))
+    await clearSynchronizedRecordings('audit-assembly')
+    expect(await textInventory()).toEqual(['A', 'B'])
+    expect(recordings).toHaveLength(1)
+  })
+
+  it('AUDIT-REC-005 emergency export retains RAM-only audio when IndexedDB reads fail', async () => {
+    const engine = new RecorderEngine()
+    engine.state.recordingId = 'audit-rec'
+    internal(engine).unsavedChunks.set(0, new Blob(['RAM_ONLY_AUDIO']))
+    readError = true
+    await expect(engine.localAudio()).resolves.toEqual(expect.objectContaining({ size: 14 }))
+  })
+
+  it('AUDIT-REC-007 concurrent tabs cannot overwrite the same local sequence', async () => {
+    const first = new RecorderEngine()
+    const second = new RecorderEngine()
+    first.state.recordingId = second.state.recordingId = 'audit-rec'
+    internal(first).enqueueChunk(new Blob(['FIRST_TAB_AUDIO']), 0)
+    internal(second).enqueueChunk(new Blob(['SECOND_TAB_AUDIO']), 0)
+    await Promise.all([internal(first).chunkPipeline, internal(second).chunkPipeline])
+    expect(await textInventory()).toEqual(['FIRST_TAB_AUDIO'])
+    const preserved = [...internal(second).unsavedChunks.values()]
+    expect(await Promise.all(preserved.map(blob => blob.text()))).toEqual(['SECOND_TAB_AUDIO'])
   })
 
 })

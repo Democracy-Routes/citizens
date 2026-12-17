@@ -336,7 +336,7 @@ export class RecorderEngine {
 			for (const [seq, blob] of this.unsavedChunks) {
 				await idb.putChunk({ key: `${this.state.recordingId}:${seq}`, recordingId: this.state.recordingId,
 					seq, segment: this.unsavedSegments.get(seq) ?? 0, blob, sha256: await sha256Blob(blob),
-					sizeBytes: blob.size, createdAt: Date.now(), acked: false, attempts: 0 })
+					sizeBytes: blob.size, createdAt: Date.now(), acked: false, attempts: 0 }, false)
 				this.unsavedChunks.delete(seq)
 				this.unsavedSegments.delete(seq)
 				this.state.localChunks++
@@ -752,7 +752,7 @@ export class RecorderEngine {
 					createdAt: Date.now(),
 					acked: false,
 					attempts: 0,
-				})
+				}, false)
 				if (arrivedAfterCompletion) {
 					const recordings = await idb.getRecordings()
 					const meta = recordings.find((r) => r.recordingId === this.state.recordingId)
@@ -761,6 +761,7 @@ export class RecorderEngine {
 						meta.captureIncomplete = true
 						meta.serverComplete = false
 						delete meta.verificationVersion
+						delete meta.verifiedChunks
 						await idb.putRecording(meta)
 					}
 				}
@@ -1248,16 +1249,23 @@ export class RecorderEngine {
 		if (meta) {
 			meta.serverComplete = true
 			meta.verificationVersion = 1
+			meta.verifiedChunks = chunks.length
 			await idb.putRecording(meta)
 		}
 	}
 
 	async localAudio(): Promise<Blob> {
-		const chunks = await idb.chunksFor(this.state.recordingId)
+		let chunks: Awaited<ReturnType<typeof idb.chunksFor>> = []
+		try {
+			chunks = await idb.chunksFor(this.state.recordingId)
+		} catch (error) {
+			if (this.unsavedChunks.size === 0) throw error
+			clientLog('error', 'local_audio_storage_read_failed', { error: String(error).slice(0, 160) })
+		}
 		const pieces = new Map(chunks.map((c) => [c.seq, c.blob]))
 		for (const [seq, blob] of this.unsavedChunks) pieces.set(seq, blob)
-		return new Blob([...pieces].sort(([a], [b]) => a - b).map(([, blob]) => blob),
-			{ type: chunks[0]?.blob.type || 'audio/webm' })
+		const type = chunks[0]?.blob.type || this.unsavedChunks.values().next().value?.type || 'audio/webm'
+		return new Blob([...pieces].sort(([a], [b]) => a - b).map(([, blob]) => blob), { type })
 	}
 }
 
@@ -1294,9 +1302,9 @@ export async function clearSynchronizedRecordings(assemblyId?: string): Promise<
 		// the unscoped done-screen clear — a specific assembly's purge must not
 		// delete another event's audio from a citizen's own phone.
 		if (assemblyId && recording.assemblyId !== assemblyId) continue
-		await idb.deleteChunksFor(recording.recordingId)
-		await idb.deleteRecording(recording.recordingId)
-		cleared += 1
+		const verifiedChunks = recording.verifiedChunks ?? recording.totalChunks
+		if (verifiedChunks === null || verifiedChunks === undefined) continue
+		if (await idb.deleteVerifiedRecording(recording.recordingId, verifiedChunks)) cleared += 1
 	}
 	return cleared
 }

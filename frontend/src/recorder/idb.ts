@@ -43,6 +43,7 @@ export interface StoredRecording {
 	serverComplete: boolean
 	/** Version 1 proves that every locally captured byte matched the server manifest. */
 	verificationVersion?: number
+	verifiedChunks?: number
 	captureIncomplete?: boolean
 }
 
@@ -148,7 +149,8 @@ export const idb = {
 	deleteRecording: (recordingId: string) =>
 		tx('recordings', 'readwrite', (store) => store.delete(recordingId)),
 
-	putChunk: (chunk: StoredChunk) => tx('chunks', 'readwrite', (store) => store.put(chunk)),
+	putChunk: (chunk: StoredChunk, overwrite = true) =>
+		tx('chunks', 'readwrite', (store) => overwrite ? store.put(chunk) : store.add(chunk)),
 
 	chunksFor(recordingId: string): Promise<StoredChunk[]> {
 		return openDb().then(
@@ -161,6 +163,35 @@ export const idb = {
 					request.onerror = () => reject(request.error ?? new Error('IndexedDB read failed'))
 				}),
 		)
+	},
+
+	async deleteVerifiedRecording(recordingId: string, expectedChunks: number): Promise<boolean> {
+		const db = await openDb()
+		return new Promise((resolve, reject) => {
+			let deleted = false
+			const transaction = db.transaction(['chunks', 'recordings'], 'readwrite', { durability: 'strict' })
+			const chunksStore = transaction.objectStore('chunks')
+			const recordingsStore = transaction.objectStore('recordings')
+			const request = chunksStore.index('byRecording').getAll(recordingId)
+			request.onerror = () => reject(request.error ?? new Error('IndexedDB read failed'))
+			request.onsuccess = () => {
+				const chunks = (request.result as StoredChunk[]).sort((a, b) => a.seq - b.seq)
+				if (chunks.length !== expectedChunks || chunks.some((chunk, index) => chunk.seq !== index)) return
+				const metaRequest = recordingsStore.get(recordingId)
+				metaRequest.onerror = () => reject(metaRequest.error ?? new Error('IndexedDB read failed'))
+				metaRequest.onsuccess = () => {
+					const meta = metaRequest.result as StoredRecording | undefined
+					const verifiedChunks = meta?.verifiedChunks ?? meta?.totalChunks
+					if (!meta?.serverComplete || meta.captureIncomplete || verifiedChunks !== expectedChunks
+						|| meta.totalChunks !== expectedChunks) return
+					for (const chunk of chunks) chunksStore.delete(chunk.key)
+					recordingsStore.delete(recordingId)
+					deleted = true
+				}
+			}
+			transaction.oncomplete = () => resolve(deleted)
+			transaction.onabort = () => reject(transaction.error ?? new Error('IndexedDB transaction aborted'))
+		})
 	},
 
 	async deleteChunksFor(recordingId: string): Promise<void> {

@@ -33,6 +33,15 @@ vi.mock('../../frontend/src/recorder/idb', () => ({
 			store.deleted.push(id)
 		},
 		deleteChunksFor: async () => undefined,
+		deleteVerifiedRecording: async (id: string, expectedChunks: number) => {
+			const recording = store.recordings.find(r => r.recordingId === id)
+			const verified = recording?.verifiedChunks ?? recording?.totalChunks
+			if (!recording?.serverComplete || recording.captureIncomplete || verified !== expectedChunks
+				|| recording.totalChunks !== expectedChunks) return false
+			store.recordings = store.recordings.filter(r => r.recordingId !== id)
+			store.deleted.push(id)
+			return true
+		},
 		async unfinishedRecordings(assemblyId?: string) {
 			return store.recordings.filter(
 				(r) =>
@@ -53,9 +62,10 @@ function recording(over: Partial<StoredRecording>): StoredRecording {
 		mimeType: 'audio/webm',
 		startedAt: 1,
 		finishedAt: null,
-		totalChunks: null,
+		totalChunks: 0,
 		serverComplete: false,
 		verificationVersion: 1,
+		verifiedChunks: 0,
 		...over,
 	}
 }

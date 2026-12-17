@@ -224,3 +224,51 @@ def test_zero_retention_settles_partial_audio_before_deletion(audit_recorder, tm
         assert recording.closed_by == "organizer"
         jobs = list(session.execute(select(AppJob).where(AppJob.type == "ASSEMBLE_AUDIO")).scalars())
         assert len(jobs) == 1
+
+
+def test_captions_without_a_transcript_row_are_deleted(audit_recorder, settings_env):
+    from citizens.services.files import delete_recording_transcript
+    from citizens.storage.paths import live_caption_path
+
+    with session_scope() as session:
+        recording = session.get(Recording, audit_recorder["id"])
+        caption = live_caption_path(settings_env.app_persistent_storage, recording.assembly_id, recording.id)
+        caption.parent.mkdir(parents=True, exist_ok=True)
+        caption.write_text('{"lines": [{"text": "synthetic private words"}]}')
+        assert delete_recording_transcript(session, recording) is True
+        assert not caption.exists()
+        assert recording.transcript_deleted_at is not None
+        assert delete_recording_transcript(session, recording) is False
+
+
+def test_transcript_deletion_clears_linked_seed_evidence(audit_recorder):
+    from citizens.db.models import Transcript, TranscriptSegment
+    from citizens.db.models.seeds import StatementSeed
+    from citizens.services.files import delete_recording_transcript
+
+    with session_scope() as session:
+        recording = session.get(Recording, audit_recorder["id"])
+        transcript = Transcript(recording_id=recording.id, language="en", provider="synthetic")
+        session.add(transcript)
+        session.flush()
+        segment = TranscriptSegment(
+            transcript_id=transcript.id, sequence=0, start_seconds=0, end_seconds=1,
+            text="synthetic private words",
+        )
+        session.add(segment)
+        session.flush()
+        seed = StatementSeed(
+            assembly_id=recording.assembly_id, text="A retained statement",
+            source_text="A retained statement", evidence_text=segment.text,
+            evidence_segment_id=segment.id,
+        )
+        session.add(seed)
+        session.flush()
+        seed_id = seed.id
+
+        assert delete_recording_transcript(session, recording) is True
+        assert session.get(Transcript, transcript.id) is None
+        remaining = session.get(StatementSeed, seed_id)
+        assert remaining.evidence_text is None
+        assert remaining.evidence_segment_id is None
+        assert remaining.text == "A retained statement"

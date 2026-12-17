@@ -27,6 +27,7 @@ from citizens.db.models import (
 from citizens.db.models.base import utcnow
 from citizens.db.models.findings import Finding, FindingEvidence
 from citizens.db.models.recording import AudioChunk, AudioPart
+from citizens.db.models.seeds import StatementSeed
 from citizens.logging_setup import get_logger
 from citizens.services import consent as consent_svc
 from citizens.services import job_failures
@@ -305,6 +306,19 @@ def _refuse_transcription_in_progress(session: Session, recording: Recording) ->
         )
 
 
+def _clear_seed_evidence(
+    session: Session, assembly_id: str, segment_ids: list[str] | None = None
+) -> None:
+    query = select(StatementSeed).where(StatementSeed.assembly_id == assembly_id)
+    if segment_ids is not None:
+        if not segment_ids:
+            return
+        query = query.where(StatementSeed.evidence_segment_id.in_(segment_ids))
+    for seed in session.execute(query).scalars():
+        seed.evidence_text = None
+        seed.evidence_segment_id = None
+
+
 def delete_recording_transcript(session: Session, recording: Recording) -> bool:
     """Erase the verbatim text of one recording: transcript rows, the raw
     provider JSON, and the quotes inside findings. The findings and the AI
@@ -314,9 +328,18 @@ def delete_recording_transcript(session: Session, recording: Recording) -> bool:
         select(Transcript).where(Transcript.recording_id == recording.id)
     ).scalar_one_or_none()
     if transcript is None:
-        return False
+        caption = live_caption_path(_storage_root(), recording.assembly_id, recording.id)
+        if not caption.exists():
+            return False
+        caption.unlink()
+        recording.transcript_deleted_at = utcnow()
+        log.info("recording_captions_deleted", recording_id=recording.id)
+        return True
     recording.transcript_deleted_at = utcnow()
     marked = mark_evidence_removed(session, transcript)
+    _clear_seed_evidence(
+        session, recording.assembly_id, [segment.id for segment in transcript.segments]
+    )
     if transcript.raw_response_path:
         (_storage_root() / transcript.raw_response_path).unlink(missing_ok=True)
     # the captions this may have been built from are the same speech in another
@@ -349,6 +372,7 @@ def delete_assembly_transcripts(session: Session, assembly: Assembly) -> int:
     for recording in recordings:
         if delete_recording_transcript(session, recording):
             count += 1
+    _clear_seed_evidence(session, assembly.id)
     return count
 
 

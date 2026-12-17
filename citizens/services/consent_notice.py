@@ -73,6 +73,11 @@ _TEXT = {
             "The written transcript is summarised by an AI model running on the organisation's "
             "own server."
         ),
+        "facilitator_hosted": (
+            "Recent captions, the assembly question and previous facilitation notes are sent to "
+            "{provider} to draft facilitator suggestions."
+        ),
+        "facilitator_local": "The AI facilitator processes recent captions on the organisation's own server.",
         "analysis_none": "No AI analysis is run; only the transcript is produced.",
         "speakers": (
             "Speakers are labelled only as \"Speaker 1\", \"Speaker 2\": there is no voice "
@@ -180,6 +185,13 @@ _TEXT = {
         "analysis_local": (
             "La trascrizione scritta viene sintetizzata da un modello di IA in esecuzione sul "
             "server dell'organizzazione."
+        ),
+        "facilitator_hosted": (
+            "Le didascalie recenti, la domanda dell'assemblea e le note di facilitazione precedenti "
+            "vengono inviate a {provider} per proporre suggerimenti di facilitazione."
+        ),
+        "facilitator_local": (
+            "Il facilitatore IA elabora le didascalie recenti sul server dell'organizzazione."
         ),
         "analysis_none": (
             "Non viene eseguita alcuna analisi con IA; viene prodotta solo la trascrizione."
@@ -295,6 +307,13 @@ _TEXT = {
             "Das schriftliche Transkript wird von einem KI-Modell zusammengefasst, das auf dem "
             "eigenen Server der Organisation läuft."
         ),
+        "facilitator_hosted": (
+            "Aktuelle Untertitel, die Frage der Versammlung und frühere Moderationshinweise werden "
+            "an {provider} gesendet, um Moderationsvorschläge zu entwerfen."
+        ),
+        "facilitator_local": (
+            "Die KI-Moderation verarbeitet aktuelle Untertitel auf dem eigenen Server der Organisation."
+        ),
         "analysis_none": (
             "Es wird keine KI-Analyse durchgeführt; es wird nur das Transkript erstellt."
         ),
@@ -407,6 +426,13 @@ _TEXT = {
             "La transcription écrite est résumée par un modèle d'IA qui fonctionne sur le serveur "
             "propre de l'organisation."
         ),
+        "facilitator_hosted": (
+            "Les sous-titres récents, la question de l'assemblée et les notes de facilitation "
+            "précédentes sont envoyés à {provider} pour proposer des conseils de facilitation."
+        ),
+        "facilitator_local": (
+            "Le facilitateur IA traite les sous-titres récents sur le serveur de l'organisation."
+        ),
         "analysis_none": (
             "Aucune analyse par IA n'est effectuée ; seule la transcription est produite."
         ),
@@ -517,6 +543,13 @@ _TEXT = {
         "analysis_local": (
             "La transcripción escrita la resume un modelo de IA que se ejecuta en el servidor "
             "propio de la organización."
+        ),
+        "facilitator_hosted": (
+            "Los subtítulos recientes, la pregunta de la asamblea y las notas de facilitación "
+            "anteriores se envían a {provider} para redactar sugerencias de facilitación."
+        ),
+        "facilitator_local": (
+            "El facilitador de IA procesa los subtítulos recientes en el servidor de la organización."
         ),
         "analysis_none": (
             "No se realiza ningún análisis con IA; solo se produce la transcripción."
@@ -687,6 +720,14 @@ def render_notice(
             how.append(t("analysis_hosted_unnamed"))
     else:
         how.append(t("analysis_local"))
+    if handling.get("facilitator_enabled"):
+        facilitator_label = handling.get("facilitator_provider_label") or "external AI service"
+        if handling.get("facilitator_hosted"):
+            how.append(t("facilitator_hosted", provider=facilitator_label))
+            if facilitator_label not in recipients:
+                recipients.append(facilitator_label)
+        else:
+            how.append(t("facilitator_local"))
     paragraphs.append(" ".join(how))
     paragraphs.append(t("speakers"))
     paragraphs.append(t("review"))

@@ -121,6 +121,9 @@ def _read_data_handling(store: "ConfigStore") -> dict:
     provider = get_setting(store, "stt_provider")
     analysis_on = get_setting(store, "analysis_enabled") == "1"
     base_url = get_setting(store, "analysis_base_url")
+    facilitator = _read_facilitator(store)
+    facilitator_url = get_setting(store, "facilitator_base_url") or base_url
+    facilitator_on = facilitator["level"] != "off" and facilitator["configured"]
     return {
         "stt_provider": provider,
         # the names the consent notice prints — the selected engine and the
@@ -134,6 +137,9 @@ def _read_data_handling(store: "ConfigStore") -> dict:
         # a self-hosted analysis endpoint keeps transcripts on-premises
         "analysis_hosted": analysis_on and not _is_local_endpoint(base_url),
         "analysis_provider_label": analysis_provider_label(base_url),
+        "facilitator_enabled": facilitator_on,
+        "facilitator_hosted": facilitator_on and not _is_local_endpoint(facilitator_url),
+        "facilitator_provider_label": analysis_provider_label(facilitator_url),
         "audio_retention_days": int(get_setting(store, "audio_retention_days") or 0),
     }
 
@@ -509,9 +515,10 @@ def _read_facilitator(store: "ConfigStore") -> dict:
             return fallback
 
     own_key = bool(store.get_value("facilitator_api_key"))
+    _base, key, _model = facilitator_model_config(store)
     return {
         "level": level,
-        "configured": own_key or bool(store.get_value("analysis_api_key")),
+        "configured": bool(key),
         "own_key": own_key,
         "interval_minutes": max(1, number("facilitator_interval_minutes", 4)),
         "dominance_percent": min(95, max(40, number("facilitator_dominance_percent", 60))),
@@ -526,11 +533,22 @@ def facilitator_settings_cached() -> dict:
 
 
 def facilitator_model_config(store: "ConfigStore") -> tuple[str, str, str]:
-    """(base_url, key, model) for the AI facilitator: its own, falling back
-    field by field to the analysis model's. Reads Nextcloud — call it outside
-    any database transaction."""
-    key = store.get_value("facilitator_api_key") or store.get_value("analysis_api_key") or ""
-    base_url = get_setting(store, "facilitator_base_url") or get_setting(store, "analysis_base_url")
+    """Resolve the facilitator without sharing credentials across origins."""
+    from urllib.parse import urlparse
+
+    analysis_url = get_setting(store, "analysis_base_url")
+    facilitator_url = get_setting(store, "facilitator_base_url")
+    base_url = facilitator_url or analysis_url
+    own_key = store.get_value("facilitator_api_key") or ""
+    if facilitator_url:
+        analysis = urlparse(analysis_url)
+        facilitator = urlparse(facilitator_url)
+        same_origin = (
+            facilitator.scheme.lower(), facilitator.hostname, facilitator.port
+        ) == (analysis.scheme.lower(), analysis.hostname, analysis.port)
+        key = own_key or (store.get_value("analysis_api_key") or "" if same_origin else "")
+    else:
+        key = own_key or store.get_value("analysis_api_key") or ""
     model = get_setting(store, "facilitator_model") or get_setting(store, "analysis_model")
     return base_url, key, model
 

@@ -192,6 +192,7 @@ class ProvidersUpdate(BaseModel):
 _URL_FIELDS = {
     "whisper_base_url": ("http", "https"),
     "analysis_base_url": ("http", "https"),
+    "facilitator_base_url": ("http", "https"),
     "deepgram_live_url": ("ws", "wss"),
     "mistral_live_url": ("ws", "wss"),
     "vosk_url": ("ws", "wss"),

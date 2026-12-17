@@ -15,7 +15,8 @@ from citizens.logging_setup import get_logger
 from citizens.providers.analysis.openai_compat import AnalysisError
 from citizens.providers.transcription.base import TranscriptionError
 from citizens.services import analysis as analysis_svc
-from citizens.services import findings_review, provider_config, round_analysis, stt_capacity
+from citizens.services import consent as consent_svc
+from citizens.services import provider_config, round_analysis, stt_capacity
 from citizens.services import transcription as transcription_svc
 from citizens.services.audio import (
     AudioAssemblyError,
@@ -23,8 +24,6 @@ from citizens.services.audio import (
     assemble_recording,
     reclaim_chunks,
 )
-from citizens.services import consent as consent_svc
-from citizens.services.audit import record_audit_event
 from citizens.services.jobs import enqueue_job, has_live_job
 from citizens.services.recording_states import transition
 from citizens.storage.paths import live_caption_path

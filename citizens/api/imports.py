@@ -186,7 +186,6 @@ def import_session(data: ImportIn, user: CurrentUser, session: DB):
         session, "session_imported", "assembly", result["assembly_id"], actor=user,
         data={k: result[k] for k in ("recordings", "transcripts", "audio_files")},
     )
-    assembly_id = result["assembly_id"]
     session.commit()
     uploads.discard(data.upload_id)
     return {**result, "analysis_queued": False, "transcription_queued": False}

@@ -33,7 +33,8 @@ def test_move_rejects_a_participant_from_another_assembly(client):
     assert response.status_code == 404
     tables = client.get(f"/api/v1/rounds/{round_id}/tables").json()
     assert all(not table["participants"] for table in tables)
-    assert client.get(f"/api/v1/assemblies/{source['id']}", headers={"X-Test-User": "someone-else"}).status_code == 200
+    response = client.get(f"/api/v1/assemblies/{source['id']}", headers={"X-Test-User": "someone-else"})
+    assert response.status_code == 200
 
 
 def test_move_still_accepts_a_participant_in_the_same_assembly(client):

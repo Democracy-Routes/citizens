@@ -34,7 +34,14 @@ from sqlalchemy.orm import Session
 
 from citizens.config import get_settings
 from citizens.db.models import (
-    Assembly, ConsentNotice, Participant, ParticipantConsent, Recording, Round, Table, TableAssignment,
+    Assembly,
+    ConsentNotice,
+    Participant,
+    ParticipantConsent,
+    Recording,
+    Round,
+    Table,
+    TableAssignment,
 )
 from citizens.db.models.base import utcnow
 from citizens.domain.tables import color_for
@@ -507,7 +514,8 @@ def import_session(
                 hash=notice_hash,
                 version=(provenance or {}).get("version") or "unavailable",
                 language=(provenance or {}).get("language") or language,
-                text=(provenance or {}).get("text") or "The source consent notice is unavailable; processing is restricted.",
+                text=(provenance or {}).get("text")
+                or "The source consent notice is unavailable; processing is restricted.",
             ))
             session.flush()
         consent_round = rounds_by_old_id.get(str(source_consent.get("round_id") or ""))

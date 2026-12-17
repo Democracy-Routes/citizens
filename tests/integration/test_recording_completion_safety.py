@@ -95,7 +95,9 @@ def test_AUDIT_REC_101_repeated_completion_with_the_same_gap_is_idempotent(audit
     assert repeated.status_code == 200 and repeated.json()["missing_sequences"] == [1], repeated.text
 
 
-def test_AUDIT_REC_102_smaller_completion_cannot_exclude_received_audio(audit_recorder, tmp_path, settings_env):
+def test_AUDIT_REC_102_smaller_completion_cannot_exclude_received_audio(
+    audit_recorder, tmp_path, settings_env
+):
     raw = media(tmp_path, seconds=6)
     size = len(raw) // 3 + 1
     parts = [raw[i * size:(i + 1) * size] for i in range(3)]
@@ -135,7 +137,9 @@ def test_AUDIT_REC_103_lost_ack_replay_after_close_does_not_create_continuation(
     }
 
 
-def test_AUDIT_REC_105_multipart_status_get_has_no_storage_side_effects(audit_recorder, tmp_path, settings_env):
+def test_AUDIT_REC_105_multipart_status_get_has_no_storage_side_effects(
+    audit_recorder, tmp_path, settings_env
+):
     parts = clusters(media(tmp_path))
     assert upload(audit_recorder, 0, parts[0]).status_code == 200
     assert upload(audit_recorder, 1, parts[1]).status_code == 200
@@ -154,7 +158,9 @@ def test_AUDIT_REC_105_multipart_status_get_has_no_storage_side_effects(audit_re
                              "files_created_by_read_only_get": sorted(after - before)}
 
 
-def test_AUDIT_REC_104_authorized_deletion_removes_audio_bearing_recovery_header(audit_recorder, tmp_path, settings_env):
+def test_AUDIT_REC_104_authorized_deletion_removes_audio_bearing_recovery_header(
+    audit_recorder, tmp_path, settings_env
+):
     ogg = media(tmp_path, fmt="ogg", seconds=2)
     # The fixture starts WebM; change the synthetic recording's declared format to
     # match this exact server-side container-header path.

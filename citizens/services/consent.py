@@ -140,8 +140,10 @@ def register(
     name = act.name.strip()
     if not name:
         raise HTTPException(status_code=422, detail="A name is required")
-    if any((act.recording_consent, act.transcription_consent, act.analysis_consent, act.publication_consent)) \
-            and not act.notice_read:
+    if (
+        any((act.recording_consent, act.transcription_consent, act.analysis_consent, act.publication_consent))
+        and not act.notice_read
+    ):
         raise HTTPException(status_code=422, detail="Read the notice before consenting")
     if act.notice_hash != notice.hash:
         raise HTTPException(
@@ -482,7 +484,9 @@ def guard_processing(session: Session, recording: Recording, purpose: str) -> No
                 status_code=409,
                 detail={
                     "code": "PROCESSING_REFUSED",
-                    "message": f"A participant refused or withdrew {purpose}; keep the source and stop processing",
+                    "message": (
+                        f"A participant refused or withdrew {purpose}; keep the source and stop processing"
+                    ),
                 },
             )
 

@@ -447,12 +447,21 @@ def test_a_recording_still_being_assembled_counts_as_finished(client, table_reco
 
 
 def test_a_recording_still_uploading_is_not_continued(client, table_recording):
-    """WAITING_FOR_CHUNKS means a phone is still sending: that is a resume, not
-    a finished first part, and another recording must not start under it."""
+    """WAITING_FOR_CHUNKS means a phone is still sending: another slot cannot start."""
     _finish(client, table_recording, state="WAITING_FOR_CHUNKS")
+    with session_scope() as session:
+        # Prevent the queued assembly from changing the fixture into a continuable state.
+        for job in session.execute(select(AppJob).where(AppJob.type == "ASSEMBLE_AUDIO")).scalars():
+            job.state = "SUCCEEDED"
     second = _rejoin(client, table_recording["assembly"])
 
-    assert _start(client, second, table_recording["round_id"]).status_code == 409
+    response = _start(client, second, table_recording["round_id"])
+
+    assert response.status_code == 409, response.text
+    with session_scope() as session:
+        original = session.get(Recording, table_recording["recording_id"])
+        assert original.state == "WAITING_FOR_CHUNKS"
+        assert original.superseded_at is None
 
 
 # --------------------------------------- salvaging a gap-truncated recording

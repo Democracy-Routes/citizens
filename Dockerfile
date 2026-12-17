@@ -81,7 +81,8 @@ ENV APP_PERSISTENT_STORAGE=/data \
 RUN groupadd --system --gid 10001 citizens \
     && useradd --system --uid 10001 --gid 10001 --home-dir /app citizens \
     && mkdir -p /data /nc_app_citizens_data /certs/frp \
-    && chown -R citizens:citizens /app /data /nc_app_citizens_data /certs/frp
+    && chown -R citizens:citizens /data /nc_app_citizens_data /certs/frp \
+    && chmod -R a-w /app
 
 EXPOSE 23000
 

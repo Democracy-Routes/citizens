@@ -127,6 +127,8 @@ async def lifespan(app: FastAPI):
     setup_logging(settings)
     # a deployment missing these starts up looking healthy while invite links
     # and at-rest invite encryption are quietly broken — say so loudly
+    if settings.placeholder_secret():
+        raise RuntimeError("APP_SECRET must be generated; the published placeholder is unsafe")
     missing = settings.missing_required()
     if missing and not settings.auth_disabled():
         log.error("missing_required_environment", variables=missing)

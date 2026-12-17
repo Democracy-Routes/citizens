@@ -130,3 +130,17 @@ def test_a_version_1_cookie_is_refused(standalone_env):
     payload = json.dumps({"v": 2, "u": "user-1", "t": 1_000_000}, separators=(",", ":")).encode()
     signature = hmac.new(sessions._key(), payload, hashlib.sha256).digest()
     assert sessions.read(f"{sessions._b64(payload)}.{sessions._b64(signature)}", now=1_000_100) is None
+
+
+def test_published_secret_placeholder_is_not_a_valid_configuration(standalone_env, monkeypatch):
+    monkeypatch.setenv("APP_SECRET", "CHANGE_ME_WITH_openssl_rand_hex_32")
+    get_settings.cache_clear()
+    settings = get_settings()
+    assert settings.placeholder_secret() is True
+    assert "APP_SECRET" in settings.missing_required()
+
+    monkeypatch.setenv("APP_SECRET", "a-generated-64-character-secret")
+    get_settings.cache_clear()
+    settings = get_settings()
+    assert settings.placeholder_secret() is False
+    assert "APP_SECRET" not in settings.missing_required()

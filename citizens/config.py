@@ -92,12 +92,15 @@ class Settings(BaseSettings):
         host = urlparse(self.nextcloud_url).hostname if self.nextcloud_url else ""
         return not self.nextcloud_url or host in LOCAL_HOSTS
 
+    def placeholder_secret(self) -> bool:
+        return self.app_secret.strip().upper().startswith("CHANGE_ME")
+
     def missing_required(self) -> list[str]:
         """Environment the deployment must provide; empty values mean a broken
         deployment that would otherwise look healthy (invite links built from
         an empty URL, invite encryption keyed on an empty secret)."""
         missing = []
-        if not self.app_secret:
+        if not self.app_secret or self.placeholder_secret():
             missing.append("APP_SECRET")
         if self.is_standalone():
             if not self.citizens_public_url:

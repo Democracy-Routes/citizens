@@ -2,6 +2,12 @@
 
 All notable changes to Nextcloud Citizens.
 
+## 1.0.0-alpha.2 — Recovery release candidate (2026-12-18)
+
+- Reloaded or accidentally closed recorders can synchronize a validated contiguous persisted prefix. Interrupted-capture provenance remains explicit in local metadata, emergency archives and the organizer's Files view after cleanup; recovery never completes or truncates across a missing chunk.
+- A fresh table-code join rebinds only unfinished recordings when the original revoked bearer, browser device ID, assembly, table and recorder slot all match. A spoofed device ID without the bearer cannot claim the audio, and completed recordings keep their original attribution.
+- Chromium and Firefox browser regressions cover reload, accidental closure and missing chunks. Unit and integration tests cover interrupted provenance, other-device refusal and completed-audio attribution.
+
 ## 1.0.0-alpha.1 — Public Alpha (2026-12-17)
 
 Citizens 1.0 begins here as a standalone product within Democracy Routes. This is

@@ -22,7 +22,7 @@ it('exports every original container in a checksummed recovery archive', async (
 	const recording: StoredRecording = {
 		recordingId: 'audit-rec', assemblyId: 'audit-assembly', roundId: 'round',
 		tableNumber: 1, mimeType: 'audio/mp4', startedAt: 1, finishedAt: 2,
-		totalChunks: 2, serverComplete: false, captureIncomplete: true,
+		totalChunks: 2, serverComplete: false, captureIncomplete: false, captureInterrupted: true,
 	}
 	vi.mocked(idb.chunksFor).mockResolvedValue(chunks)
 	vi.mocked(idb.getRecordings).mockResolvedValue([recording])
@@ -37,4 +37,6 @@ it('exports every original container in a checksummed recovery archive', async (
 	expect(bytes.subarray(0, 4).toString('hex')).toBe('504b0304')
 	expect(bytes.includes(a)).toBe(true)
 	expect(bytes.includes(b)).toBe(true)
+	expect(bytes.includes(Buffer.from('"complete": false'))).toBe(true)
+	expect(bytes.includes(Buffer.from('"capture_interrupted": true'))).toBe(true)
 })

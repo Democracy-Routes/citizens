@@ -10,12 +10,27 @@ export default defineConfig({
 	use: {
 		baseURL: process.env.CITIZENS_TEST_URL ?? 'http://127.0.0.1:23100',
 		...devices['Desktop Firefox'],
-		launchOptions: {
-			firefoxUserPrefs: {
-				'media.navigator.streams.fake': true,
-				'media.navigator.permission.disabled': true,
+	},
+	projects: [
+		{
+			name: 'firefox',
+			use: {
+				browserName: 'firefox',
+				launchOptions: {
+					firefoxUserPrefs: {
+						'media.navigator.streams.fake': true,
+						'media.navigator.permission.disabled': true,
+					},
+				},
 			},
 		},
-	},
-	projects: [{ name: 'firefox', use: { browserName: 'firefox' } }],
+		{
+			name: 'chromium',
+			grep: /interrupted prefix/,
+			use: {
+				browserName: 'chromium',
+				launchOptions: { args: ['--autoplay-policy=no-user-gesture-required'] },
+			},
+		},
+	],
 })

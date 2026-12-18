@@ -259,7 +259,9 @@ def mint_capability(
     )
 
 
-def join_with_token(session: Session, token: str, device_id: str | None = None) -> Joined:
+def join_with_token(
+    session: Session, token: str, device_id: str | None = None, recovery_token: str | None = None
+) -> Joined:
     """Redeem whatever the token is: a table code, or an action code.
 
     The caller's write transaction already holds SQLite's single writer slot
@@ -290,6 +292,7 @@ def join_with_token(session: Session, token: str, device_id: str | None = None) 
             raise HTTPException(status_code=409, detail="This code is not a table code")
         recorder_session, bearer = rec_svc.mint_session(session, invite, invite.table_number, slot=1)
         recorder_session.device_id = device_id
+        rec_svc.rebind_revoked_recordings(session, recorder_session, recovery_token=recovery_token)
         return Joined(
             recorder_session=recorder_session, bearer=bearer, purpose=JOIN_TABLE,
             table_number=invite.table_number, color_key=color_for(invite.table_number),

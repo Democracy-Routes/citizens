@@ -45,6 +45,9 @@ export interface StoredRecording {
 	verificationVersion?: number
 	verifiedChunks?: number
 	captureIncomplete?: boolean
+	/** Capture ended before a clean Finish (for example reload or tab closure).
+	 * A contiguous prefix may be synchronized, but this provenance is never cleared. */
+	captureInterrupted?: boolean
 }
 
 export interface StoredChunk {

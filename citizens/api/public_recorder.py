@@ -94,6 +94,7 @@ class JoinIn(BaseModel):
     device_id: str | None = Field(
         default=None, min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_-]+$"
     )
+    recovery_token: str | None = Field(default=None, min_length=16, max_length=128)
 
 
 @router.post("/join")
@@ -108,7 +109,9 @@ def join(data: JoinIn, request: Request, session: DB):
     analysis_enabled = provider_config.analysis_enabled_cached()
     # a printed table code, or an action code another phone made: the token
     # decides, never the scanner (services/capabilities.py)
-    joined = capabilities_svc.join_with_token(session, data.token, device_id=data.device_id)
+    joined = capabilities_svc.join_with_token(
+        session, data.token, device_id=data.device_id, recovery_token=data.recovery_token
+    )
     recorder_session = joined.recorder_session
     return {
         "session_token": joined.bearer,
@@ -504,6 +507,7 @@ def finalize_uploaded_chunk(
 
 class CompleteIn(BaseModel):
     total_chunks: int = Field(ge=1, le=100000)
+    capture_interrupted: bool = False
 
 
 @router.post("/recorder/recordings/{recording_id}/complete")
@@ -517,7 +521,9 @@ def complete(
         recording, total = rec_svc.late_audio_target(session, recording, data.total_chunks)
     else:
         total = data.total_chunks
-    result = rec_svc.complete_recording(session, recording, total)
+    result = rec_svc.complete_recording(
+        session, recording, total, capture_interrupted=data.capture_interrupted
+    )
     if not result["missing_sequences"]:
         LIVE_CAPTIONS.finish(recording.id)
     return result

@@ -89,8 +89,8 @@ export async function buildEmergencyArchive(
 		})
 	}
 	const contiguous = ordered.every(([sequence], index) => sequence === index)
-	const complete = !storageReadFailed && !recording.captureIncomplete && recording.totalChunks !== null
-		&& recording.totalChunks === ordered.length && contiguous
+	const complete = !storageReadFailed && !recording.captureIncomplete && !recording.captureInterrupted
+		&& recording.totalChunks !== null && recording.totalChunks === ordered.length && contiguous
 	const manifest = {
 		format: 'democracy-routes-emergency-recovery/v1',
 		complete,
@@ -105,6 +105,7 @@ export async function buildEmergencyArchive(
 			finished_at: recording.finishedAt,
 			declared_chunks: recording.totalChunks,
 			capture_incomplete: recording.captureIncomplete === true,
+			capture_interrupted: recording.captureInterrupted === true,
 		},
 		segments,
 	}

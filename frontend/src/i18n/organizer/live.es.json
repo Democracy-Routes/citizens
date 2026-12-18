@@ -256,6 +256,7 @@
 		"live": "directo",
 		"closedSilence": "terminada por el servidor tras 5 min de silencio",
 		"closedOrganizer": "terminada desde la pestaña En directo",
+		"closedInterrupted": "Captura interrumpida: prefijo sincronizado, no una grabación completa y continua",
 		"audioAdded": "audio añadido a las {time}",
 		"actions": {
 			"download": "Descargar",

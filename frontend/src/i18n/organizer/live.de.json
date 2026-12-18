@@ -256,6 +256,7 @@
 		"live": "live",
 		"closedSilence": "vom Server nach 5 Min. Stille beendet",
 		"closedOrganizer": "im Reiter „Live“ beendet",
+		"closedInterrupted": "Unterbrochene Aufnahme: synchronisiertes Präfix, keine vollständige ununterbrochene Aufnahme",
 		"audioAdded": "Audio hinzugefügt um {time}",
 		"actions": {
 			"download": "Herunterladen",

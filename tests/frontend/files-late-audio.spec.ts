@@ -82,6 +82,16 @@ describe('a recording the server closed without anyone tapping Finish', () => {
 		expect(wrapper.find('[data-test="closed-organizer"]').text()).toContain('Live tab')
 	})
 
+	it('keeps interrupted provenance visible after audio deletion', async () => {
+		listFiles.mockResolvedValue(listing({
+			closed_by: 'interrupted', audio_available: false, audio_deleted_at: '2026-12-18T12:00:00Z',
+		}))
+		const wrapper = mountWithI18n(FilesTab, { props: { assembly: ASSEMBLY } })
+		await flushPromises()
+
+		expect(wrapper.find('[data-test="closed-interrupted"]').text()).toContain('Interrupted capture')
+	})
+
 	it('says when a continuation row\'s audio arrived', async () => {
 		listFiles.mockResolvedValue(listing({ continued_from_id: 'rec-0' }))
 		const wrapper = mountWithI18n(FilesTab, { props: { assembly: ASSEMBLY } })

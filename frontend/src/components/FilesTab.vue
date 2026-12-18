@@ -600,6 +600,9 @@ function eventClock(ts: number): string {
 									<div v-if="entry.closed_by === 'organizer'" class="cz-muted" style="font-size: 0.72rem; margin-top: 2px" data-test="closed-organizer">
 										{{ t('organizer.live.files.closedOrganizer') }}
 									</div>
+									<div v-if="entry.closed_by === 'interrupted'" class="cz-muted" style="font-size: 0.72rem; margin-top: 2px" data-test="closed-interrupted">
+										{{ t('organizer.live.files.closedInterrupted') }}
+									</div>
 									<div v-if="entry.continued_from_id" class="cz-muted" style="font-size: 0.72rem; margin-top: 2px" data-test="audio-added">
 										{{ t('organizer.live.files.audioAdded', { time: clockTime(entry.created_at) }) }}
 									</div>

@@ -232,6 +232,26 @@ def test_zero_retention_settles_partial_audio_before_deletion(audit_recorder, tm
         assert len(jobs) == 1
 
 
+def test_interrupted_provenance_survives_audio_cleanup(audit_recorder, tmp_path):
+    assert upload(audit_recorder, 0, media(tmp_path, seconds=1)).status_code == 200
+    completed = audit_recorder["client"].post(
+        f"/api/v1/public/recorder/recordings/{audit_recorder['id']}/complete",
+        json={"total_chunks": 1, "capture_interrupted": True}, headers=audit_recorder["headers"],
+    )
+    assert completed.status_code == 200, completed.text
+    assert wait_ready(audit_recorder)["state"] == "AUDIO_READY"
+    with session_scope() as session:
+        recording = session.get(Recording, audit_recorder["id"])
+        assembly_id = recording.assembly_id
+        assert recording.closed_by == "interrupted"
+        delete_recording_audio(session, recording)
+    files = audit_recorder["client"].get(f"/api/v1/assemblies/{assembly_id}/files").json()
+    entry = files["rounds"][0]["tables"][0]
+    assert entry["closed_by"] == "interrupted"
+    assert entry["audio_deleted_at"] is not None
+    assert entry["audio_available"] is False
+
+
 def test_captions_without_a_transcript_row_are_deleted(audit_recorder, settings_env):
     from citizens.services.files import delete_recording_transcript
     from citizens.storage.paths import live_caption_path

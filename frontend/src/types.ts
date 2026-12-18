@@ -138,8 +138,8 @@ export interface FileEntry {
 	transcript_source: string
 	can_retranscribe: boolean
 	/** finished server-side without anyone tapping Finish: the silence sweep,
-	 * or the organizer from the Live tab (0.7) */
-	closed_by?: 'silence' | 'organizer' | null
+	 * the organizer from the Live tab, or an interrupted recovered prefix */
+	closed_by?: 'silence' | 'organizer' | 'interrupted' | null
 	/** the id of the recording this one continues — audio that arrived after
 	 * that recording was closed server-side; null for an ordinary recording */
 	continued_from_id?: string | null
@@ -542,8 +542,8 @@ export interface MonitorTable {
 			silent_seconds?: number | null
 			coverage?: Coverage | null
 			/** finished server-side without this phone tapping Finish: the
-			 * silence sweep, or the organizer from the Live tab (0.7) */
-			closed_by?: 'silence' | 'organizer' | null
+			 * silence sweep, the organizer from the Live tab, or an interrupted recovered prefix */
+			closed_by?: 'silence' | 'organizer' | 'interrupted' | null
 			/** the organizer asked this phone to finish; true until closed_by is set */
 			finish_requested?: boolean
 			/** this row holds audio that arrived after an earlier recording of

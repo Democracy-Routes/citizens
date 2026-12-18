@@ -256,6 +256,7 @@
 		"live": "live",
 		"closedSilence": "finished by the server after 5 min of silence",
 		"closedOrganizer": "finished from the Live tab",
+		"closedInterrupted": "Interrupted capture — synchronized prefix, not a clean complete recording",
 		"audioAdded": "audio added at {time}",
 		"actions": {
 			"download": "Download",

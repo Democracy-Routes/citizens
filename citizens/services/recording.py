@@ -115,6 +115,42 @@ def mint_session(
     return recorder_session, bearer
 
 
+def rebind_revoked_recordings(
+    session: Session, recorder_session: RecorderSession, recovery_token: str | None = None
+) -> int:
+    """Let a phone resume its own unfinished audio after invite revocation.
+
+    A fresh table code and the original revoked bearer are required. The browser
+    device ID is only a correlation check, never proof of identity. Completed
+    audio keeps its original attribution.
+    """
+    if not recorder_session.device_id or not recovery_token:
+        return 0
+    recordings = session.execute(
+        select(Recording)
+        .join(RecorderSession, Recording.recorder_session_id == RecorderSession.id)
+        .where(
+            RecorderSession.assembly_id == recorder_session.assembly_id,
+            RecorderSession.table_number == recorder_session.table_number,
+            RecorderSession.slot == recorder_session.slot,
+            RecorderSession.device_id == recorder_session.device_id,
+            RecorderSession.token_hash == hash_token(recovery_token),
+            RecorderSession.revoked_at.is_not(None),
+            Recording.state.in_(("RECORDING", "WAITING_FOR_CHUNKS", "FINALIZING")),
+        )
+    ).scalars().all()
+    for recording in recordings:
+        recording.recorder_session_id = recorder_session.id
+    if recordings:
+        log.info(
+            "recordings_rebound_after_revocation",
+            assembly_id=recorder_session.assembly_id,
+            table_number=recorder_session.table_number,
+            count=len(recordings),
+        )
+    return len(recordings)
+
+
 def get_session_by_bearer(
     session: Session, bearer: str, touch: bool = True
 ) -> RecorderSession:
@@ -642,7 +678,9 @@ def missing_sequences(session: Session, recording: Recording) -> list[int]:
     return [seq for seq in range(recording.total_chunks) if seq not in stored]
 
 
-def complete_recording(session: Session, recording: Recording, total_chunks: int) -> dict:
+def complete_recording(
+    session: Session, recording: Recording, total_chunks: int, capture_interrupted: bool = False
+) -> dict:
     stored = set(session.execute(
         select(AudioChunk.sequence_number).where(AudioChunk.recording_id == recording.id)
     ).scalars())
@@ -663,6 +701,8 @@ def complete_recording(session: Session, recording: Recording, total_chunks: int
 
     recording.total_chunks = total_chunks
     recording.ended_at = recording.ended_at or utcnow()
+    if capture_interrupted and recording.closed_by is None:
+        recording.closed_by = "interrupted"
     missing = missing_sequences(session, recording)
     if missing:
         if recording.state != "WAITING_FOR_CHUNKS":

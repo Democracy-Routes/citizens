@@ -34,6 +34,7 @@ import { initLogger } from './logger'
 
 const SESSION_KEY = 'citizens-recorder-session'
 const DEVICE_KEY = 'citizens-recorder-device'
+const RECOVERY_KEY = 'citizens-recorder-recovery-proof'
 
 /** This phone's own random id (R14), made once and kept in localStorage.
  *
@@ -54,6 +55,34 @@ function deviceId(): string | undefined {
 		return id
 	} catch {
 		return undefined
+	}
+}
+
+function preserveRecoveryProof(stored: JoinResult): void {
+	try {
+		localStorage.setItem(RECOVERY_KEY, JSON.stringify({
+			assemblyId: stored.assembly.id, token: stored.session_token,
+		}))
+	} catch {
+		/* blocked storage still permits a fresh join, just not revoked recovery */
+	}
+}
+
+function recoveryToken(): string | undefined {
+	try {
+		const raw = localStorage.getItem(RECOVERY_KEY)
+		return raw ? JSON.parse(raw).token : undefined
+	} catch {
+		return undefined
+	}
+}
+
+function clearRecoveryProof(assemblyId: string): void {
+	try {
+		const raw = localStorage.getItem(RECOVERY_KEY)
+		if (raw && JSON.parse(raw).assemblyId === assemblyId) localStorage.removeItem(RECOVERY_KEY)
+	} catch {
+		/* ignore */
 	}
 }
 
@@ -104,7 +133,7 @@ const orchestrated = computed(() => session.value?.assembly.recording_mode !== '
 async function joinWithRetry(token: string): Promise<JoinResult> {
 	for (let attempt = 0; ; attempt++) {
 		try {
-			return await recorderApi.join(token, deviceId())
+			return await recorderApi.join(token, deviceId(), recoveryToken())
 		} catch (err) {
 			const status = err instanceof RecorderApiError ? err.status : 0
 			if ((status !== 429 && status < 500) || attempt >= 5) throw err
@@ -583,6 +612,7 @@ async function joinToken(token: string): Promise<void> {
 	try {
 		const joined = await joinWithRetry(token)
 		sessionStore(joined)
+		clearRecoveryProof(joined.assembly.id)
 		skippedRecovery.clear()
 		pendingJoined.value =
 			joined.joined && joined.joined.purpose !== 'JOIN_TABLE' ? joined.joined : null
@@ -621,6 +651,7 @@ async function resumeStoredSession(stored: JoinResult): Promise<boolean> {
 		if (decideOnStatusFailure(err) === 'clear') {
 			// the server has actually rejected this session: revoked invite,
 			// deleted assembly. A new QR code is the only way forward.
+			preserveRecoveryProof(stored)
 			sessionStorageClear()
 			return false
 		}
@@ -649,6 +680,7 @@ async function retryStoredSession(): Promise<void> {
 		await enterWithSession({ ...stored, ...status })
 	} catch (err) {
 		if (decideOnStatusFailure(err) === 'clear') {
+			preserveRecoveryProof(stored)
 			sessionStorageClear()
 			screen.value = 'no-invite'
 		}

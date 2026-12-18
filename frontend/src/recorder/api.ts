@@ -366,7 +366,7 @@ export interface RecorderStatus {
 	recording_notice?: {
 		recording_id: string
 		round_id: string
-		closed_by: 'silence' | 'organizer' | null
+		closed_by: 'silence' | 'organizer' | 'interrupted' | null
 		closed_at: string | null
 		/** the organizer asked this phone to finish */
 		finish_requested: boolean
@@ -531,8 +531,10 @@ export const recorderApi = {
 			}),
 	/** `deviceId`: this phone's own random id (R14) — a spent single-use code
 	 * scanned again by the same device returns the session instead of a 410. */
-	join: (token: string, deviceId?: string) =>
-		request<JoinResult>('POST', '/api/v1/public/join', { json: { token, device_id: deviceId } }),
+	join: (token: string, deviceId?: string, recoveryToken?: string) =>
+		request<JoinResult>('POST', '/api/v1/public/join', {
+			json: { token, device_id: deviceId, recovery_token: recoveryToken },
+		}),
 
 	/** From a finished standalone session's phone: start a brand-new
 	 * standalone Session, becoming its table 1 — "Record another session".
@@ -652,11 +654,11 @@ export const recorderApi = {
 			},
 		),
 
-	complete: (token: string, recordingId: string, totalChunks: number) =>
+	complete: (token: string, recordingId: string, totalChunks: number, captureInterrupted = false) =>
 		request<{ state: string; missing_sequences: number[] }>(
 			'POST',
 			`/api/v1/public/recorder/recordings/${recordingId}/complete`,
-			{ token, json: { total_chunks: totalChunks } },
+			{ token, json: { total_chunks: totalChunks, capture_interrupted: captureInterrupted } },
 		),
 
 	recordingStatus: (token: string, recordingId: string) =>

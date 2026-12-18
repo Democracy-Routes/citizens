@@ -190,6 +190,7 @@ export class RecorderEngine {
 	private uploadBlocked = false
 	private completionReady = false
 	private stopOutcomeUncertain = false
+	private recoveredCaptureInterrupted = false
 	private unsavedChunks = new Map<number, Blob>()
 	private unsavedSegments = new Map<number, number>()
 	private retryDelay = RETRY_BASE_MS
@@ -310,6 +311,7 @@ export class RecorderEngine {
 		// IndexedDB's structured clone cannot serialize
 		const recording: StoredRecording = { ...recordingMeta }
 		this.stopOutcomeUncertain = recording.captureIncomplete === true
+		this.recoveredCaptureInterrupted = recording.captureInterrupted === true
 		this.token = token
 		this.assemblyId = recording.assemblyId
 		this.state.recordingId = recording.recordingId
@@ -319,20 +321,33 @@ export class RecorderEngine {
 		this.totalChunks = recording.totalChunks
 		this.state.localChunks = chunks.length
 		this.state.ackedChunks = chunks.filter((c) => c.acked).length
-		this.state.phase = this.stopOutcomeUncertain || this.totalChunks === null ? 'failed' : 'syncing'
-		if (this.state.phase === 'failed') this.state.error = t('recorder.safety.incomplete')
 		clientLog('info', 'recovery_resume', {
 			recordingId: recording.recordingId,
 			chunks: chunks.length,
 			pending: chunks.length - this.state.ackedChunks,
 		})
 		if (recording.totalChunks === null) {
-			recording.captureIncomplete = true
+			const contiguousPrefix = chunks.length > 0 && chunks.every((chunk, index) => chunk.seq === index)
+			recording.captureInterrupted = true
+			if (contiguousPrefix) {
+				// A reload leaves no declared total. Every persisted chunk is present,
+				// so this prefix can be completed without hiding a missing chunk.
+				this.totalChunks = chunks.length
+				this.stopOutcomeUncertain = false
+				recording.totalChunks = this.totalChunks
+				recording.captureIncomplete = false
+			} else {
+				recording.captureIncomplete = true
+			}
 			recording.finishedAt = recording.finishedAt ?? Date.now()
 			await idb.putRecording(recording)
 		}
+		this.totalChunks = recording.totalChunks
+		this.recoveredCaptureInterrupted = recording.captureInterrupted === true
+		this.state.phase = this.stopOutcomeUncertain || this.totalChunks === null ? 'failed' : 'syncing'
+		if (this.state.phase === 'failed') this.state.error = t('recorder.safety.incomplete')
 		if (this.abandoned) return
-		this.completionReady = this.totalChunks !== null && !this.stopOutcomeUncertain
+		this.completionReady = this.totalChunks !== null && !this.stopOutcomeUncertain && !recording.captureIncomplete
 		this.startMonitors()
 		this.runUploader()
 	}
@@ -1024,7 +1039,7 @@ export class RecorderEngine {
 		try {
 			for (; !this.abandoned;) {
 				try {
-					let result = await recorderApi.complete(this.token, this.state.recordingId, this.totalChunks)
+					let result = await recorderApi.complete(this.token, this.state.recordingId, this.totalChunks, this.recoveredCaptureInterrupted)
 					// server-detected gaps: resend those chunks from local storage, then retry
 					while (result.missing_sequences.length > 0) {
 						clientLog('warn', 'server_missing_chunks', { missing: result.missing_sequences.length })
@@ -1045,7 +1060,7 @@ export class RecorderEngine {
 							})
 							throw new RecorderApiError(409, t('recorder.safety.incomplete'))
 						}
-						result = await recorderApi.complete(this.token, this.state.recordingId, this.totalChunks)
+						result = await recorderApi.complete(this.token, this.state.recordingId, this.totalChunks, this.recoveredCaptureInterrupted)
 					}
 					this.state.uploadOnline = true
 					await this.pollUntilProcessed()

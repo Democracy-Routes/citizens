@@ -256,6 +256,7 @@
 		"live": "direct",
 		"closedSilence": "terminé par le serveur après 5 min de silence",
 		"closedOrganizer": "terminé depuis l'onglet Direct",
+		"closedInterrupted": "Capture interrompue : préfixe synchronisé, pas un enregistrement complet et continu",
 		"audioAdded": "audio ajouté à {time}",
 		"actions": {
 			"download": "Télécharger",

@@ -147,14 +147,30 @@ describe('recording completion safety', () => {
     expect(complete).not.toHaveBeenCalled()
   })
 
-  it('AUDIT-REC-003 does not certify an unsealed crashed prefix', async () => {
+  it('AUDIT-REC-003 synchronizes a contiguous crashed prefix without clearing interrupted provenance', async () => {
     recordings = [metadata()]
     chunks = [{ key: 'audit-rec:0', recordingId: 'audit-rec', seq: 0, blob: new Blob(['A']),
       sha256: 'a', sizeBytes: 1, createdAt: 1, acked: true, attempts: 1 }]
     const recovered = new RecorderEngine()
     await recovered.resumeSync('token', recordings[0])
     await flushPromises()
+    expect(complete).toHaveBeenCalledWith('token', 'audit-rec', 1, true)
+    expect(recordings[0]).toMatchObject({ totalChunks: 1, captureIncomplete: false, captureInterrupted: true })
+    recovered.stop()
+  })
+
+  it('AUDIT-REC-006 never completes or truncates across a missing chunk', async () => {
+    recordings = [metadata()]
+    chunks = [0, 2].map(seq => ({ key: `audit-rec:${seq}`, recordingId: 'audit-rec', seq,
+      blob: new Blob([seq === 0 ? 'A' : 'C']), sha256: String(seq), sizeBytes: 1,
+      createdAt: seq + 1, acked: true, attempts: 1 }))
+    const recovered = new RecorderEngine()
+    await recovered.resumeSync('token', recordings[0])
+    await flushPromises()
     expect(complete).not.toHaveBeenCalled()
+    expect(recordings[0]).toMatchObject({ totalChunks: null, captureIncomplete: true, captureInterrupted: true })
+    expect(await textInventory()).toEqual(['A', 'C'])
+    recovered.stop()
   })
 
   it('AUDIT-REC-004 stale verification cannot delete audio appended by another live tab', async () => {

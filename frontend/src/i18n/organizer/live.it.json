@@ -256,6 +256,7 @@
 		"live": "in diretta",
 		"closedSilence": "chiusa dal server dopo 5 min di silenzio",
 		"closedOrganizer": "chiusa dalla scheda Live",
+		"closedInterrupted": "Acquisizione interrotta: prefisso sincronizzato, non una registrazione completa e continua",
 		"audioAdded": "audio aggiunto alle {time}",
 		"actions": {
 			"download": "Scarica",

@@ -104,9 +104,10 @@ class Recording(Base):
     # phones record (services/live_source.py). A partial unique index on
     # (round_id, table_id) WHERE live_source makes a second primary impossible.
     live_source: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
-    # who finished this recording when the phone did not: "silence" (no chunk
-    # for five minutes, services/recording.close_server_side) or "organizer"
-    # (the Live tab's Finish). NULL when the phone finished it itself.
+    # who/what finished this recording: "silence" (no chunk for five minutes,
+    # services/recording.close_server_side), "organizer" (the Live tab's
+    # Finish), or "interrupted" (a recovered prefix, not a clean capture).
+    # NULL for an ordinary phone-finished recording.
     closed_by: Mapped[str | None] = mapped_column(String(16))
     # the organizer asked the phone to finish; it does so on its next poll,
     # and the sweep finishes it server-side if the phone never answers

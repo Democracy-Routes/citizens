@@ -60,6 +60,8 @@ it('a matching new session resumes the original recording', async () => {
 })
 
 it('a QR fragment opened in the same recovery tab joins again without a reload', async () => {
+	localStorage.setItem('citizens-recorder-session', JSON.stringify(session))
+	vi.spyOn(recorderApi, 'status').mockRejectedValue(new RecorderApiError(401, 'expired'))
 	vi.spyOn(idb, 'unfinishedRecordings').mockResolvedValue([recording])
 	vi.spyOn(idb, 'chunksFor').mockResolvedValue([{ seq: 0, blob: new Blob(['audio']) }] as never)
 	vi.spyOn(recorderApi, 'join').mockResolvedValue({ ...session, session_token: 'fresh' } as never)
@@ -72,7 +74,7 @@ it('a QR fragment opened in the same recovery tab joins again without a reload',
 	window.dispatchEvent(new HashChangeEvent('hashchange'))
 	await flushPromises()
 	// R14: every join now also carries this phone's own random device id
-	expect(recorderApi.join).toHaveBeenCalledWith('new-qr', expect.stringMatching(/^[A-Za-z0-9_-]{8,64}$/))
+	expect(recorderApi.join).toHaveBeenCalledWith('new-qr', expect.stringMatching(/^[A-Za-z0-9_-]{8,64}$/), 'expired')
 	expect(resume).toHaveBeenCalledWith('fresh', expect.objectContaining({ recordingId: 'rec' }))
 	expect(window.location.hash).toBe('')
 	wrapper.unmount()

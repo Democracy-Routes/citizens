@@ -2,6 +2,13 @@
 
 All notable changes to Nextcloud Citizens.
 
+## Unreleased
+
+- The documentation site source moved to the dedicated
+  [docs repository](https://github.com/Democracy-Routes/docs)
+  (https://docs.democracyroutes.com); `site-docs/` and `scripts/docs-build.sh`
+  were removed from this repository.
+
 ## 1.0.0-alpha.2 — Recovery release candidate (2026-12-18)
 
 - Reloaded or accidentally closed recorders can synchronize a validated contiguous persisted prefix. Interrupted-capture provenance remains explicit in local metadata, emergency archives and the organizer's Files view after cleanup; recovery never completes or truncates across a missing chunk.

@@ -162,8 +162,9 @@ See the [recording operations guide](docs/recording-reliability.md) and
 
 ## Documentation
 
-The full documentation site is at **https://docs.democracyroutes.com** (built from
-`site-docs/` with `scripts/docs-build.sh`). The source pages:
+The full documentation site is at **https://docs.democracyroutes.com** (source in
+the dedicated [docs repository](https://github.com/Democracy-Routes/docs)). The
+source pages in this repository:
 
 * [Administration guide](docs/administration.md) — install, keys, data, upgrading, troubleshooting
 * [Privacy & data handling](docs/privacy.md)
